@@ -22,7 +22,7 @@ async function cockpit(aircraft, running) {
     const memory = new Uint8Array(e.memory.buffer);
     return new TextDecoder().decode(memory.slice(at, memory.indexOf(0, at)));
   };
-  const state = () => JSON.parse(text(e.state(0)));
+  const state = () => JSON.parse(text(e.state()));
   const render = frames => {
     const at = e.render(frames);
     return new Float32Array(e.memory.buffer.slice(at, at + 8 * frames));
@@ -34,6 +34,11 @@ const loudest = sound => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 
 check(fleet.length === 25, 'there are 25 aircraft');
 check(page.length < 1.5e6, 'the page is under 1.5 MB');
 check(!/https?:\/\/(?!fonts\.(googleapis|gstatic)\.com)/.test(page), 'nothing is fetched but the lettering');
+const fans = new Function(`return ${page.match(/const fans = (\{[\s\S]*?\n\});/)[1]}`)();  // solid models
+for (const [id, f] of Object.entries(fans)) {
+  check(fleet.some(a => a.id === id && a.blades > 1), `${id}: a solid model needs an aircraft with blades`);
+  check(Object.values(f.blade).every(list => list.length === 5) && f.hub < f.lip.throat, `${id}: has all the figures of a blade`);
+}
 for (const [i, a] of fleet.entries()) {
   const fact = a.facts.map(f => f.join(' ')).find(f => /^(Fan|Propellers?|Main rotor) /.test(f));
   if (fact) check(Number(fact.match(/\d+/)[0]) === a.blades, `${a.id}: draws ${a.blades} blades, but its facts say "${fact}"`);
@@ -56,31 +61,101 @@ for (const [i, a] of fleet.entries()) {
   }
 }
 
-// By hand, doing what the coach says, and nothing else.
-for (const id of ['b757', 'spitfire', 'huey']) {
-  const c = await cockpit(fleet.findIndex(a => a.id === id), 0);
+const find = id => fleet.findIndex(a => a.id === id);
+const wait = (c, seconds) => { for (let n = 0; n < 10 * seconds; ++n) c.render(4800); };
+// Does what the coach says, and nothing else, until the engines run that the switches work on.
+function obey(c, engine) {
   let alarms = 0, seconds = 0;
-  for (; seconds < 120 && c.state().phase !== 2; seconds += 0.1) {
+  for (; seconds < 150; seconds += 0.1) {
     const s = c.state();
+    if (engine < 0 ? s.running === s.count : s.engines[engine].phase === 2) break;
     alarms += s.tone === 2;
-    if (s.key === ' ') c.starter(0);
-    if (s.key === 'f') c.fuel(0);
+    check(engine >= 0 || !/next|Left|Right|Engine \d/.test(s.say + (s.needySays || '')), `together, nobody speaks of a single engine: "${s.say}"`);
+    if (s.key === ' ') c.starter(engine);
+    if (s.key === 'f') c.fuel(engine);
     c.render(4800);
   }
-  check(c.state().phase === 2 && !alarms, `${id}: starts by hand (${seconds.toFixed(0)} s, ${alarms} alarms)`);
+  return { alarms, seconds };
 }
-{
-  const c = await cockpit(fleet.findIndex(a => a.id === 'b757'), 0);
-  c.starter(0), c.fuel(0);
+for (const [i, a] of fleet.entries()) {
+  const c = await cockpit(i, 0);
+  const { alarms, seconds } = obey(c, -1), s = c.state();
+  check(s.selected === -1 && s.running === a.engines.length && !alarms, `${a.id}: starts by hand, all engines together (${seconds.toFixed(0)} s, ${alarms} alarms)`);
+}
+for (const id of ['b757', 'spitfire', 'huey']) {
+  const c = await cockpit(find(id), 0), { count } = c.state();
+  for (let i = 0; i < count; ++i) {
+    c.select_engine(i);
+    const { alarms, seconds } = obey(c, i);
+    check(c.state().running === i + 1 && !alarms, `${id}: engine ${i + 1} starts by itself (${seconds.toFixed(0)} s, ${alarms} alarms)`);
+  }
+}
+for (const [id, engine] of [['b757', 0], ['b757', -1]]) {
+  const c = await cockpit(find(id), 0);
+  c.select_engine(engine), c.starter(engine), c.fuel(engine);
   let worst = 0;
   for (let n = 0; n < 300; ++n) c.render(4800), worst = Math.max(worst, c.state().tone);
-  check(worst === 2 && c.state().phase !== 2, 'b757: fuel at once goes wrong');
+  check(worst === 2 && c.state().running === 0, `${id}: fuel at once goes wrong${engine < 0 ? ', together, too' : ''}`);
+  if (engine < 0) check(obey(c, -1).seconds < 150, `${id}: and whoever listens to the coach still gets it going`);
+}
+{  // the switches, the crew, and an engine that goes its own way
+  const c = await cockpit(find('b747'), 0);
+  c.starter(-1), c.render(4800);
+  check(c.state().engines.every(e => e.phase === 1) && c.state().starter, 'together, the starter turns all four');
+  c.starter(-1), c.render(4800);
+  check(!c.state().starter, 'and lets go of all four');
+  c.crew(), c.render(4800);
+  check(c.state().engines.every(e => e.phase === 1) && c.state().crewed, 'the crew starts them together, too');
+  c.crew(), c.render(4800);
+  check(c.state().engines.every(e => e.phase !== 1), 'and can be called off');
+  c.restart(0), wait(c, 1), c.select_engine(0), c.crew(), c.render(4800);
+  check(c.state().engines.filter(e => e.phase === 1).length === 1, 'one at a time, the crew begins with the first');
+  c.restart(1), wait(c, 1), c.fuel(1), c.select_engine(-1), wait(c, 60);
+  check(c.state().running === 3 && c.state().phase !== 2 && c.state().key === ' ', 'one of four stands still: the coach speaks for that one');
+  const { alarms } = obey(c, -1);
+  check(c.state().running === 4 && !alarms, 'and the common switches start it without a word to the other three');
+  c.lever(1), c.crew(), c.render(4800);
+  check(c.state().running === 0 && c.state().lever === 0, 'the crew pulls the lever back when it shuts down');
+}
+{  // on a device that carries two of four
+  const c = await cockpit(find('b747'), 0);
+  c.most(2), wait(c, 1);
+  const { alarms } = obey(c, -1), s = c.state();
+  check(s.count === 2 && s.fitted === 4 && s.running === 2 && !alarms, 'two of four start together');
+  c.most(1), wait(c, 1), c.fuel(-1), wait(c, 0.1);
+  check(c.state().count === 1 && c.state().running === 0, 'and the last one obeys the same switch');
+}
+{  // nothing flies past on engines that stand still, and nobody starts them unasked
+  const c = await cockpit(find('b757'), 0);
+  c.view(1), wait(c, 1);
+  check(c.state().asks && c.state().view === 'ramp' && c.state().running === 0 && c.state().lever === 0, 'a fly-by with cold engines: asks, and leaves all as it is');
+  c.view(2), wait(c, 1);
+  check(!c.state().asks && c.state().view === 'cockpit' && c.state().running === 0, 'cold engines stay cold in the cockpit');
+  c.view(1), c.fly(), wait(c, 1);
+  check(c.state().view === 'flyby' && c.state().running === 2 && c.state().raised && c.state().lever > 0.8, 'told to, it starts them and flies past, with the lever up');
+  c.view(0), wait(c, 1);
+  check(c.state().view === 'ramp' && c.state().running === 2 && c.state().lever === 0 && c.state().turns < 0.3 * 75, 'and is back on the ramp at idle');
+  c.lever(0.6), c.view(1), wait(c, 1);
+  check(c.state().view === 'flyby' && c.state().lever === 0.6 && !c.state().raised, 'with power on, the lever stays where it is');
+  c.lever(1), c.view(0), wait(c, 1);
+  check(c.state().lever === 0.6, 'and comes back to where it was before the fly-by');
+  c.crew(), c.render(4800), c.view(1), wait(c, 1);
+  const falling = c.state();
+  check(falling.asks && falling.view === 'ramp' && falling.engines.every(e => e.phase === 3), 'engines running down go on running down');
+  c.view(2), wait(c, 1);
+  check(c.state().turns > 0 && c.state().turns < falling.turns && c.state().engines.every(e => e.phase === 3), 'in the cockpit, too');
+  c.crew(), wait(c, 0.1);
+  c.view(0), wait(c, 1);
+  check(c.state().engines.every(e => e.phase === 1), 'and engines on their way up go on with that');
+  c.view(1), c.lever(0.3), wait(c, 0.1);
+  check(c.state().asks, 'a lever that moves does not answer the question');
+  c.aircraft(find('v1')), wait(c, 1);
+  check(!c.state().asks && c.state().running === 0, 'another aircraft does');
 }
 {
   const [a, b] = [await cockpit(5, 1), await cockpit(5, 1)];
   check(Buffer.from(a.render(48000).buffer).equals(Buffer.from(b.render(48000).buffer)), 'the same engine twice sounds the same');
 }
-const find = id => fleet.findIndex(a => a.id === id);
 {  // the old aircraft is still fading out when the next one's fourth engine gets its orders
   const c = await cockpit(find('cessna172'), 0);
   c.render(4800);

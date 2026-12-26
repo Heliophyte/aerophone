@@ -408,15 +408,24 @@ class Turning {
 Turning.levels = 9;
 
 const atRest = { turns: 0, gauges: [] };  // until the engines say something
+// Where in the blink of an eye the share x of all light has come in, from -0.5 to 0.5.
+const bell = x => { let y = x - 0.5; for (let i = 0; i < 8; ++i) y -= (y + Math.sin(TAU * y) / TAU + 0.5 - x) / (1.05 + Math.cos(TAU * y)); return y; };
+const kBlink = 0.06;  // s, over which the eye gathers light for the solid engine, most of it in the middle
+// What is left of a flicker of `hertz` once the eye has gathered it.
+const left = hertz => { const x = Math.abs(hertz) * kBlink; return x < 1e-3 ? 1 : Math.abs(x - 1) < 1e-3 ? 0.5 : Math.abs(Math.sin(Math.PI * x) / (Math.PI * x) / (1 - x * x)); };
 
 class Picture {
   constructor(canvas) {
     this.canvas = canvas, this.c = canvas.getContext('2d');
-    this.angle = 0, this.turns = 0, this.heat = 0, this.flash = 0;
+    this.angle = 0, this.turns = 0, this.gain = 0, this.heat = 0, this.flash = 0;
     this.lag = 0.7;      // s, by which the drawing trails the engine
     this.quiet = false;  // before there is any sound: no dial, and then a gentle beginning
     this.state = atRest;
     this.finest = 2;  // canvas pixels to a CSS pixel, at most
+    this.tries = 3;   // how often the graphics chip may fail us
+    this.framed = 0;  // when the page last asked for a picture
+    this.slow = 0;    // ms of late frames, more or less in a row
+    this.crisp = 1;   // from the pictures of the running fan to the one at rest, 0 to 1
   }
   // `place`: where on the canvas the engine goes, in CSS pixels.
   show(aircraft, place) {
@@ -426,8 +435,13 @@ class Picture {
     const sharp = Math.min(this.finest, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(place.width * sharp), this.canvas.height = Math.round(place.height * sharp);
     this.sharp = sharp;
+    if (!same) this.angle = this.turns = this.gain = this.heat = this.flash = 0, this.crisp = 1, this.burning = this.held = undefined, this.state = atRest;
+    this.font = getComputedStyle(this.canvas).fontFamily;
+    this.colour = Object.fromEntries(['ink', 'track', 'line', 'concrete'].map(name => [name, colourOf(this.canvas, `var(--${name})`)]));
     this.drawing = drawings[aircraft.kind](aircraft, look);
     (this.rotors || []).forEach(r => r.free()), empty(this.back), empty(this.front);
+    this.rotors = [], this.back = this.front = undefined;
+    if (this.solid(!same)) return;
     this.rotors = this.drawing.rotors.map(r => new Turning(r, place.unit * sharp));
     this.back = this.layer(c => {
       c.save(), c.translate(0.09, 0.11), c.globalAlpha = 0.28;  // its shadow on the concrete
@@ -440,10 +454,8 @@ class Picture {
       this.drawing.back(c);
     });
     this.front = this.drawing.front && this.layer(this.drawing.front);
-    if (!same) this.angle = this.turns = this.heat = this.flash = 0, this.burning = undefined, this.state = atRest;
-    this.font = getComputedStyle(this.canvas).fontFamily;
-    this.colour = Object.fromEntries(['ink', 'track', 'line', 'concrete'].map(name => [name, colourOf(this.canvas, `var(--${name})`)]));
   }
+
   layer(draw) {
     const s = document.createElement('canvas');
     s.width = this.canvas.width, s.height = this.canvas.height;
@@ -456,16 +468,134 @@ class Picture {
     c.setTransform(u, 0, 0, u, this.place.x * this.sharp, this.place.y * this.sharp);
   }
 
+  // ------------------------------------------------ the engine from the graphics chip
+
+  // Gets it ready, if this aircraft has one and this device can. False for the plain drawing.
+  solid(fresh) {
+    const wanted = this.real = this.tries > 0 && Render.knows(this.aircraft);
+    if (this.render && (fresh || !wanted)) this.work = this.before = undefined, this.render.free(), this.shown = 0;
+    if (!wanted) return false;
+    if (!this.render) {
+      try {
+        this.render = new Render();
+      } catch {
+        return this.tries = 0, this.real = false;
+      }
+      this.render.canvas.addEventListener('webglcontextlost', () => this.lost());
+      fresh = true;
+    }
+    if (fresh) this.work = this.prepare(), this.shown = 0;
+    else if (this.render.unit && this.render.unit !== this.unit()) clearTimeout(this.later), this.later = setTimeout(() => (this.work = this.resize(), this.warm()), 200);
+    this.back = this.layer(c => {
+      const shade = c.createRadialGradient(0.1, 0.14, 0.72, 0.1, 0.14, 1.17);
+      [0.34, 0.3, 0.17, 0.06, 0].forEach((a, i) => shade.addColorStop(i / 4, `rgba(20,20,16,${a})`)), disc(c, 1.2, shade, 0.1, 0.14);
+    });
+    this.warm();
+    return true;
+  }
+  unit() { return Math.round(this.place.unit * this.sharp); }
+  *prepare() { yield* this.render.prepare(this.aircraft), yield* this.resize(); }
+  *resize() {
+    const { render } = this;
+    if (this.shown) {  // what there was has to do until there is something better
+      const c = (this.before = document.createElement('canvas')).getContext('2d');
+      this.before.width = this.before.height = render.size, c.drawImage(this.model(), 0, 0);
+    }
+    render.resize(this.unit());
+    let ready = false;
+    for (const step of render.paint(this.angle)) {
+      if (!ready && render.taken.body && (!this.before || !this.turns || render.taken.even > 11)) ready = true, this.shown = this.shown || 1e-3, empty(this.before), this.before = undefined, this.dirty = true;
+      yield step;
+    }
+  }
+  lost() {
+    --this.tries, this.render = this.work = this.before = undefined, this.shown = 0;
+    const tries = this.tries;
+    this.tries = 0, this.show(this.aircraft, this.place), this.repaint();
+    setTimeout(() => (this.tries = tries, this.show(this.aircraft, this.place), this.repaint()), 1500);
+  }
+  repaint() { if (performance.now() - this.framed > 60) this.paint(false); }
+  // Works off what is to be done, a little in every frame, until nothing is left.
+  warm() { this.warming ||= requestAnimationFrame(() => (this.warming = 0, this.step())); }
+  step() {
+    const { render } = this, began = performance.now(), most = this.quiet || !this.turns ? 40 : 9;
+    if (!render || !this.shown && !this.work) return;
+    if (render.fine && this.turns && this.pass > 12) return;  // the last polish can wait until the fan stands
+    let more = true;
+    try {
+      for (let n = 0; more && performance.now() - began < most && (n < 1 || performance.now() - began < most / 2 || this.pass < 4); ++n) {
+        const before = performance.now();
+        const rough = !this.turns && render.rough(this.angle);
+        if (this.work && !(rough && render.fine)) {
+          const { done, value } = this.work.next();
+          if (done) this.work = undefined;
+          if (value === 'wait') break;
+        } else if (rough) render.still(this.angle), this.dirty = true;
+        else if (render.taken.body < 16) render.add('body', this.angle, render.taken.body + 1), this.dirty = true;
+        else more = false;
+        render.finish();
+        if (render.size) this.pass = (this.pass || performance.now() - before) * 0.8 + 0.2 * (performance.now() - before), render.slow = this.pass > 25;
+      }
+    } catch (error) {
+      if (!render.gl.isContextLost()) this.tries = 0, this.render = this.work = this.before = undefined, this.shown = 0, this.show(this.aircraft, this.place), this.repaint(), console.warn(error);
+      return;
+    }
+    if (this.dirty && (!this.turns || this.shown < 1)) this.dirty = false, this.repaint();
+    if (more) this.warm();
+  }
+  // The engine as it looks now.
+  model() {
+    if (this.before) return this.before;
+    const { render, turns } = this, sweep = TAU * Math.abs(turns) * kBlink, steps = sweep / render.pitch * render.layers;
+    // Near rest the blades are drawn afresh, if the device is quick enough: between two pictures would be a blur.
+    let drawn = 0;
+    if (!turns) {
+      drawn = this.crisp * this.crisp * (3 - 2 * this.crisp);
+      if (render.stillAt !== this.angle) do render.still(this.angle); while (this.pass < 3 && render.taken.still < 4);
+      if (render.rough(this.angle)) this.warm();
+    }
+    if (turns && steps < 5.5 && this.pass < 3) {
+      for (let i = 0; i < 4; ++i) render.add('still', this.angle + sweep * bell((i + 0.5) / 4), i + 1);
+      drawn = Math.min(1, (5.5 - steps) / 2);
+    }
+    const heat = 0.25 * this.heat + this.flash;  // by daylight there is little to see of it once the engine runs
+    return render.compose({ angle: this.angle, sweep, drawn, heat, wobble: [0.045, 0.03, 0.03].map((w, i) => w * left((i + 1) * turns)) });
+  }
+
   // One frame, `dt` seconds after the last. False when nothing moves any more.
   frame(dt, calm) {
-    const s = this.state;
     if (!this.aircraft) return false;
+    const now = performance.now(), gap = now - this.framed;
+    this.framed = now;
+    // Where even the coarse picture stutters, the plain drawing serves better.
+    if (this.real && this.sharp <= 1 && (!this.work || this.render.fine) && this.turns && gap < 1000) this.slow = gap > 60 ? this.slow + gap : Math.max(0, this.slow - 2 * gap);
+    if (this.slow > 4000) this.slow = this.tries = 0, this.show(this.aircraft, this.place);
+    const moving = this.move(dt, calm);
+    this.paint(calm);
+    if (this.work && !this.turns) this.warm();
+    return moving || this.shown > 0 && this.shown < 1;
+  }
+  move(dt, calm) {
+    const s = this.state, wanted = this.aircraft.kind === 'pulse' ? 0 : s.turns;
     this.lag = this.quiet ? 0.7 : 0.12 + (this.lag - 0.12) * Math.exp(-dt / 0.8);
-    const ease = 1 - Math.exp(-dt / this.lag);
-    const wanted = this.aircraft.kind === 'pulse' ? 0 : s.turns;
-    this.turns += (wanted - this.turns) * (wanted < 0.004 && this.turns < 0.03 ? 0.1 : 1) * ease;
-    if (this.turns < 1e-4) this.turns = 0;
+    // The engines report now and then; a wheel of some weight makes a smooth turn of it.
+    // Their last quarter turn a second is left to the wheel itself: friction slows it
+    // evenly, the gears behind it take up their play, and it rocks back a hair.
+    const free = wanted < 0.25 && this.turns < 0.26 && this.gain <= 0 && this.turns > wanted - 0.05 && (this.turns !== 0 || wanted === 0);
+    if (!free) {
+      const k = 1 / this.lag, off = this.turns - wanted, by = (this.gain + k * off) * dt, fade = Math.exp(-k * dt);
+      this.turns = wanted + (off + by) * fade, this.gain = (this.gain - k * by) * fade, this.held = undefined;
+    } else if (this.turns && this.held === undefined) {
+      this.gain = Math.min(-0.03, Math.max(-0.2, this.gain)), this.turns = Math.max(0.011, this.turns + this.gain * dt);
+      if (this.turns < 0.012) this.held = this.angle, this.gain = 0;
+    } else if (this.turns) {
+      const push = this.aircraft.clockwise ? 1 : -1, off = (this.angle - this.held) * push;
+      for (let i = 0; i < 4; ++i) this.turns -= (1.5 * off + 1.9 * this.turns) * dt / 4;
+      if (Math.abs(off) < 4e-4 && Math.abs(this.turns) < 3e-4) this.turns = 0;
+    }
+    if (Math.abs(this.turns) < 1e-5) this.turns = 0;
     if (!calm) this.angle = (this.angle + (this.aircraft.clockwise ? 1 : -1) * TAU * this.turns * dt) % TAU;
+    else if (this.held !== undefined) this.turns = 0;
     // A propeller comes to rest where it hides neither the name nor the dial.
     const pitch = TAU / this.aircraft.blades, rest = (looks[this.aircraft.id] || {}).rest || { 2: 0.5, 3: 0.25, 4: -0.45 }[this.aircraft.blades];
     if (rest && this.turns < 0.15) {
@@ -479,20 +609,34 @@ class Picture {
     this.burning = s.burning;
     this.flash *= Math.exp(-dt / 0.5);
     this.heat += (heat - this.heat) * (1 - Math.exp(-dt / 0.35));
-
+    if (this.shown) this.shown = Math.min(1, this.shown + dt / 0.25);
+    this.crisp = this.turns ? this.pass < 3 ? 1 : 0 : Math.min(1, this.crisp + dt / 0.5);
+    return this.turns !== 0 || this.crisp < 1 || wanted > 0 || this.flash > 0.01 || Math.abs(heat - this.heat) > 0.01;
+  }
+  paint(calm) {
     const { c, canvas } = this;
     c.setTransform(1, 0, 0, 1, 0, 0), c.globalAlpha = 1;
     c.clearRect(0, 0, canvas.width, canvas.height);
     c.drawImage(this.back, 0, 0);
     this.centre(c);
-    const smear = TAU * this.turns * kEye;
-    this.glow(Math.min(1, this.heat * (calm ? 1 : 0.92 + 0.08 * Math.random()) + 0.9 * this.flash));
-    for (const r of this.rotors) r.draw(c, this.angle, smear);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    if (this.front) c.drawImage(this.front, 0, 0);
-    this.centre(c);
-    if (!this.quiet) this.scale(s);
-    return this.turns > 0 || wanted > 0 || this.flash > 0.01 || Math.abs(heat - this.heat) > 0.01;
+    if (this.real) {
+      if (this.quiet && this.shown) this.shown = 1;
+      if (!(this.shown >= 1)) this.blurred();
+      if (this.shown) c.globalAlpha = this.shown, c.drawImage(this.model(), -Render.margin, -Render.margin, 2 * Render.margin, 2 * Render.margin), c.globalAlpha = 1;
+    } else {
+      this.glow(Math.min(1, this.heat * (calm ? 1 : 0.92 + 0.08 * Math.random()) + 0.9 * this.flash));
+      for (const r of this.rotors) r.draw(c, this.angle, TAU * this.turns * kEye);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      if (this.front) c.drawImage(this.front, 0, 0);
+      this.centre(c);
+    }
+    if (!this.quiet) this.scale(this.state);
+  }
+  // The moment before the first picture is done: the same engine, but out of focus.
+  blurred() {
+    const { c } = this, g = c.createRadialGradient(-0.02, 0, 0, 0, 0, 1);
+    [[0, '#33363a'], [0.16, '#2c2f32'], [0.24, '#3a3b3b'], [0.6, '#5b5a57'], [0.7, '#8c8b86'], [0.78, '#b9bbbb'], [0.86, '#c9d0d8'], [0.93, '#dfe0de'], [0.97, '#dfdfdb'], [1, 'rgba(223,223,219,0)']].forEach(p => g.addColorStop(...p));
+    disc(c, 1, g);
   }
 
   // Fire, or metal hot enough to shine, behind whatever stands in front of it.
