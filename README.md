@@ -85,7 +85,7 @@ says when one you are not looking at needs you.
 | `n` | next engine |
 | up, down, `1` to `9`, `0` | power lever: `1` is idle, `0` is full |
 | left, right | another aircraft: cold, unless one of your engines was running |
-| `v` | another view; the engines come along to the cockpit, a fly-by needs them running |
+| `v` | another view; the engines come along, and the fly-by is left out until they all run |
 | `x` | reheat, or the rotary's blip switch |
 | `p e i j m` | mute propeller, exhaust, inlet, jet, mechanical sound |
 | `q` | quit |
