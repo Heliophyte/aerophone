@@ -206,14 +206,14 @@ takes five to eight minutes on four cores.
 
 ## Where it has run
 
-Built and tested on Linux with g++ 13 and clang++ 18, and in part on an emulated ARM64
-machine. Live audio uses ALSA there (loaded at run time, so there are no headers to
-install); it has been played into a file, not yet into a real sound card.
+GitHub builds it on Linux (g++, clang++), macOS (Apple silicon) and Windows (Visual C++)
+after every change and runs the tests there: all of them with g++, the physics, the command
+line and three aircraft with the others. The MinGW build passes the same part under Wine,
+and an emulated ARM64 Linux some of it.
 
-On Windows it uses waveOut. The MinGW build passes the physics and command-line tests and
-those of three aircraft under Wine; nobody has heard it play. On macOS it uses AudioQueue,
-which has only been type-checked against stand-in headers. Visual C++ and a real Mac have
-not been tried. `.github/workflows/build.yml` has GitHub build and test on all three systems.
+What no test can say is whether you hear it. Live audio uses ALSA on Linux (loaded at run
+time, so there are no headers to install), AudioQueue on macOS and waveOut on Windows. The
+Linux path has been tested by playing into a file, the other two only as far as compiling.
 
 ## Licence
 

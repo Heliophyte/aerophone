@@ -105,14 +105,14 @@ void testMathematics() {
   // The slow random wander behind every breathing tone and gust.
   for (const double hz : {2.0, 20.0}) {
     Drift drift(hz, r);
-    double sum = 0.0, squares = 0.0, slope = 0.0, last = drift.value();
+    double total = 0.0, squares = 0.0, slope = 0.0, last = drift.value();
     constexpr int kSteps = 2'000'000;
     for (int i = 0; i < kSteps; ++i) {
       const double v = drift.step(r);
-      sum += v, squares += v * v, slope += square(v - last), last = v;
+      total += v, squares += v * v, slope += square(v - last), last = v;
     }
     const std::string name = "drift at " + std::to_string(hz) + " Hz";
-    checkNear(sum / kSteps, 0.0, 0.05, name + ": mean");
+    checkNear(total / kSteps, 0.0, 0.05, name + ": mean");
     checkNear(squares / kSteps, 1.0, 0.08, name + ": variance");
     checkNear(std::sqrt(slope / squares) / (kBlock * kDt) / kTwoPi, hz, 0.25 * hz, name + ": bandwidth");
   }
@@ -852,11 +852,11 @@ void testScene() {
   // It sounds like a column of small independent sources, from afar and close by.
   for (const auto& [metres, limit] : {std::pair{55.0, 0.8}, std::pair{10.0, 1.5}}) {
     constexpr int kPoints = 9;
-    const Spectrum one = hiss(3.25, metres), many = hiss(3.25, metres, kPoints);
+    const Spectrum large = hiss(3.25, metres), many = hiss(3.25, metres, kPoints);
     double squares = 0.0;
     for (int third = -10; third <= 7; ++third) {
       const double hz = 1000.0 * std::pow(2.0, third / 3.0);
-      squares += square(10.0 * std::log10(one.bandPower(0.891 * hz, 1.122 * hz) / many.bandPower(0.891 * hz, 1.122 * hz) * kPoints)) / 18.0;
+      squares += square(10.0 * std::log10(large.bandPower(0.891 * hz, 1.122 * hz) / many.bandPower(0.891 * hz, 1.122 * hz) * kPoints)) / 18.0;
     }
     checkNear(std::sqrt(squares), 0.0, limit, "the ground returns the sound of a large source, dB rms by thirds");
   }
