@@ -185,7 +185,9 @@ engine from it.**
   temperature is fuel over air: too early is too hot, then the compressor stalls
   and the speed hangs. Until about 60 % of the way from fuel-on to starter release
   the core cannot carry itself. Fuel that finds no flame collects and goes up in one
-  bang. The constants were tuned so that a proper start matches the table.
+  bang. On a good start the burner catches softly and its bass swells for about half a
+  second, after a sound file of a helicopter's turbines, where it takes about one. The
+  constants were tuned so that a proper start matches the table.
 * **What it leaves out.** Computers: the 777, 787, A350, A380 and a 747 with autostart
   time their own fuel, and the 787 has no manual start at all. Here you are the
   computer. Damage too: a real engine that had seen 1200 C would be on its way to the

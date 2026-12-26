@@ -241,6 +241,8 @@ class TurbineEngine final : public ShaftEngine {
     return core_.speed() < 0.97 * spec_.start.fuelOn ? Advice::Wait : Advice::FuelNow;
   }
 
+  static constexpr double kProperPuddle = 1.5;  // what may lie there when the fuel catches, 1 = as usual
+
   // What the crew, or a FADEC, does.
   void crew(double dt) {
     const double speed = core_.speed();
@@ -270,7 +272,10 @@ class TurbineEngine final : public ShaftEngine {
       crew(dt);
       core_.step(dt, starter_, fuel_);
       follow(dt);
-      if (const double bang = core_.takeBang(); bang > 0.0) thump_ = 0.5 * bang;
+      // A good light-off comes up softly: in a recording of a helicopter's turbine the
+      // bass takes a second to swell and never overshoots. Only a puddle goes off with a bang.
+      if (const double bang = core_.takeBang(); bang > 0.0) thump_ = 0.5 * std::max(0.0, bang - kProperPuddle);
+      catching_ = core_.lit() ? catching_ + (1.0 - catching_) * smoothingCoeff(0.45, dt) : 0.0;
       // A stalled compressor coughs, once or twice a second and never in step.
       if (core_.stall() > 0.3 && (coughTimer_ -= dt) <= 0.0) {
         coughTimer_ = 0.12 - 0.5 * std::log(1.0 - 0.98 * rng_.uniform());
@@ -397,7 +402,7 @@ class TurbineEngine final : public ShaftEngine {
 
     // Combustor noise: a broad hump at 400 Hz that carries the engine at idle,
     // strongest towards the rear quarter.
-    const double burning = core_.flame() * std::pow(std::max(0.02, now_.power), 0.8);
+    const double burning = core_.flame() * std::pow(std::max(0.02, now_.power), 0.8) * (phase_ == Phase::Starting ? catching_ : 1.0);
     const double swell = std::exp((0.12 + 0.12 * roughness_ + 0.4 * core_.stall()) * rumbleSwell_.step(rng_));
     const double rough = std::max(roughness_, core_.stall());
     // Stalled air clumps into a cell that lags behind the blades, at a little under
@@ -576,7 +581,7 @@ class TurbineEngine final : public ShaftEngine {
   OperatingPoint leftover_ = now_;  // how far the spools still are from idle when the core gets there
   bool reheatWanted_ = false, parked_ = true, settled_ = false;
   double startGate_ = 0.0, auxiliarySpool_ = 0.0;
-  double reheat_ = 0.0, thump_ = 0.0, roughness_ = 0.0;
+  double reheat_ = 0.0, thump_ = 0.0, roughness_ = 0.0, catching_ = 0.0;
   double speedTrim_ = 1.0;
 
   Drift rumbleSwell_, howlDrift_, hunt_;
