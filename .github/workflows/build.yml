@@ -1,0 +1,102 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash  # on Windows, too
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux g++, os: ubuntu-latest, cxx: g++, tests: . }  # the dot means all of them
+          - { name: Linux clang++, os: ubuntu-latest, cxx: clang++ }
+          - { name: macOS, os: macos-latest }
+          - { name: Windows Visual C++, os: windows-latest }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CXX: ${{ matrix.cxx }}
+      TESTS: ${{ matrix.tests || '^(models|cli_.*|(cessna172|b757|v1)(_starts)?)$' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build
+      - run: cmake --build build --config Release --parallel 4
+      - run: ctest --test-dir build -C Release --output-on-failure --parallel 4 --tests-regex "$TESTS"
+
+  web:
+    name: Web page
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read  # to ask whether GitHub Pages is switched on
+    env:
+      EMSDK_VERSION: 7.0.5
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Build and test
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          node web/build.mjs
+          node web/test.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-page
+          path: web/dist/index.html
+          if-no-files-found: error
+      # "workflow" means that Settings > Pages > Source says GitHub Actions.
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || true)" = workflow ]; then
+            echo enabled=yes >> "$GITHUB_OUTPUT"
+          else
+            echo "Pages is off, so the page is only kept as an artifact."
+          fi
+
+  pages:
+    name: Publish the page
+    needs: web
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && needs.web.outputs.pages == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-page
+          path: site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

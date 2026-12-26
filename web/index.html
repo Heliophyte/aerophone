@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aerophone aircraft engines</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Aircraft engine sounds worked out live from physics in your browser. No recordings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:wght@700..900&family=B612:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@700..900&text=4&display=swap">
+<style>/* page.css */</style>
+</head>
+<body>
+
+<header>
+  <p class="word">Aerophone</p>
+  <div class="sound">
+    <label for="volume">Volume</label>
+    <input type="range" id="volume" min="0" max="100" value="70">
+    <button id="stop" disabled>Stop</button>
+  </div>
+</header>
+
+<main>
+<div class="cockpit">
+  <section class="stand" aria-labelledby="name">
+    <div class="number" id="number" aria-hidden="true">757</div>
+    <canvas id="engine" role="img" aria-label="The engine, seen from the front"></canvas>
+    <div class="who">
+      <h1 id="name">Boeing 757-200</h1>
+      <p id="type"></p>
+    </div>
+    <div class="window" id="window">
+      <button id="go"><b>Bring it to life</b><span id="promise">Turns the sound on. Headphones help.</span></button>
+    </div>
+    <div class="pass" id="pass" hidden><i></i><span></span></div>
+    <nav class="browse" aria-label="Aircraft">
+      <button id="before" aria-label="Previous aircraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button id="all">All 25<span> aircraft</span></button>
+      <button id="after" aria-label="Next aircraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+    </nav>
+  </section>
+
+  <section class="lever" aria-label="Power">
+    <div class="track" id="track">
+      <div class="line" aria-hidden="true"><span>Idle</span><span>Full power</span></div>
+      <input type="range" id="lever" min="0" max="100" value="0" aria-label="Power lever, idle to full">
+      <div class="grip" id="grip" aria-hidden="true"><output id="power">0</output></div>
+    </div>
+  </section>
+
+  <section class="deck" aria-label="Controls">
+    <div class="coach" id="coach" data-tone="0">
+      <p id="says" role="status">The sound of 25 aircraft engines, worked out while you listen. No recordings.</p>
+      <div class="next" id="next" hidden><p role="status"></p><button></button></div>
+    </div>
+    <div class="engines" id="engines" role="group" aria-label="Which engine the switches work on"></div>
+    <div class="switches">
+      <button id="starter" aria-pressed="false" aria-keyshortcuts="Space"><b>Starter</b><span></span><kbd aria-hidden="true">space</kbd></button>
+      <button id="fuel" aria-pressed="false" aria-keyshortcuts="F"><b>Fuel</b><span></span><kbd aria-hidden="true">f</kbd></button>
+      <button id="crew" aria-keyshortcuts="A"><b>Crew</b><span>starts them all</span><kbd aria-hidden="true">a</kbd></button>
+      <button id="special" aria-pressed="false" aria-keyshortcuts="X" hidden><b>Reheat</b><span></span><kbd aria-hidden="true">x</kbd></button>
+    </div>
+    <ul class="dials" id="dials"></ul>
+  </section>
+
+  <section class="place band">
+    <h2>Where you listen from</h2>
+    <div class="views" id="views" role="group" aria-label="Where you listen from">
+      <button data-view="0" aria-pressed="true"></button>
+      <button data-view="2" aria-pressed="false"></button>
+      <button data-view="1" aria-pressed="false"></button>
+    </div>
+  </section>
+</div>
+
+<section class="apart band">
+  <div>
+    <h2>Take the sound apart</h2>
+    <p>Switch a part off and listen to what is left.</p>
+    <div class="stems" id="stems" role="group" aria-label="Parts of the sound"></div>
+  </div>
+  <figure>
+    <canvas id="spectrum" role="img" aria-label="Spectrum of the sound, 25 hertz to 12.5 kilohertz"></canvas>
+    <figcaption id="lines">What you hear, low notes on the left.</figcaption>
+  </figure>
+</section>
+
+<section class="this band">
+  <div>
+    <h2 id="engineName"></h2>
+    <p class="about" id="about"></p>
+    <p id="description"></p>
+    <h3>Starting it</h3>
+    <p id="note"></p>
+  </div>
+  <div>
+    <dl id="facts"></dl>
+    <p class="serial"><span id="serial">No two engines leave the factory quite alike. This is number 1.</span> <button id="another">Roll out number 2</button></p>
+  </div>
+</section>
+
+<section class="apron band" id="apron">
+  <h2>All 25 aircraft</h2>
+  <div id="families"></div>
+</section>
+
+<section class="made band">
+  <h2>How it is made</h2>
+  <div class="columns">
+    <p>Cylinders burn, valves open, pipes ring, blades pass, jets shear. A C++ program works all of that out as air pressure, 48&nbsp;000 times a second, and flies the result past your ears. The same program runs on a desk and in this page, where it is compiled to WebAssembly. The page itself only draws and passes your commands on. There is not one recording in it.</p>
+    <p>The buzz of the 757 comes blade by blade. Above a certain power the tips of the fan outrun sound, and each drags a shock wave. No two blades are quite alike, so strong shocks overtake weak ones on their way up the intake, and a whine that repeats with every blade becomes a growl that repeats with every turn.</p>
+    <p>An early start goes wrong because it must: fuel meets too little air, burns too hot, the compressor stalls and the engine hangs. Nobody scripted that. The way out is the real one, too: fuel off, starter on, and wait until it has blown itself cool.</p>
+  </div>
+  <p id="cost"></p>
+</section>
+
+<section class="doubt band">
+  <h2>What to distrust</h2>
+  <ul>
+    <li><b>An AI wrote this, and it cannot hear.</b> It tuned the sounds by measurement. Your ears outrank every number here.</li>
+    <li><b>Many figures are estimates:</b> pipe lengths, compressor blades, jet speeds. Others come from search-result extracts, because the documents themselves were out of reach.</li>
+    <li><b>Loudness is evened out,</b> so that a Cessna and a Concorde are both comfortable. Compare their character. The 757 buzzes louder than it should, on purpose.</li>
+    <li><b>It is a toy.</b> Please do not start a real engine from it.</li>
+  </ul>
+</section>
+
+<section class="keys band">
+  <h2>From the keyboard</h2>
+  <dl id="keys"></dl>
+</section>
+</main>
+
+<footer class="band">
+  <p>Aerophone is not connected to any manufacturer of aircraft or engines, nor endorsed by one. Their names only say what is being imitated.</p>
+</footer>
+
+<noscript><p class="trouble">This page is a machine, and it needs JavaScript to run.</p></noscript>
+<script>/* data */</script>
+<script>/* worker.js */</script>
+<script>/* worklet.js */</script>
+<script>/* picture.js */</script>
+<script>/* page.js */</script>
+</body>
+</html>

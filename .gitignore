@@ -1,0 +1,7 @@
+build/
+demo/
+hangar/
+*.wav
+/aerophone
+/aerophone.exe
+web/dist/
