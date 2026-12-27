@@ -236,7 +236,8 @@ figcaption { font-size: 15px; margin-top: 10px; color: var(--quiet); min-height:
 
 .made { background: var(--field); }
 .columns { display: grid; gap: 20px 40px; }
-#cost { margin-top: 20px; font-weight: 700; }
+.made .source, #cost { margin-top: 20px; font-weight: 700; }
+.made a { color: inherit; text-underline-offset: 0.18em; }
 .doubt { background: var(--red); color: #fff; --focus: #fff; }
 .doubt ul { display: grid; gap: 20px 40px; }
 .keys { background: var(--asphalt); color: #f6f5ef; }

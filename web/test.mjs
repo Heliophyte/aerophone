@@ -3,7 +3,10 @@
 // lies between them and the page.
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('dist/index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('dist/index.html', import.meta.url), 'utf8');
+// Ignore just the source link in the network check. Keep the length for the size check.
+const sourceLink = '<a href="https://github.com/Heliophyte/aerophone">';
+const page = html.replace(sourceLink, ' '.repeat(sourceLink.length));
 const fleet = JSON.parse(page.match(/const fleet = (.*);\n/)[1]);
 const references = JSON.parse(page.match(/const references = (.*);\n/)[1]);
 const code = Buffer.from(page.match(/const engineBytes = '(.*)';/)[1], 'base64');
@@ -11,6 +14,8 @@ const silent = new Function(`return ${page.match(/const silent = (\{.*?\})\[/)[1
 
 let failures = 0;
 const check = (fine, what) => { if (!fine) ++failures, console.error(`FAILED: ${what}`); };
+
+check(html.includes(sourceLink), 'the page links to the Aerophone source on GitHub');
 
 // A cockpit of its own: one more instance of the engines.
 async function cockpit(aircraft, running) {
