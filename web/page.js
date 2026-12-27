@@ -339,7 +339,7 @@ function broken(error) {
 function setMode(now, reason) {
   mode = now, noticed = '';
   document.body.dataset.mode = mode;
-  picture.quiet = mode === 'fresh';
+  picture.quiet = mode === 'fresh', picture.paused = mode === 'stopped';
   $('stop').disabled = mode === 'fresh';
   say($('stop'), mode === 'stopped' ? 'Go on' : 'Pause');
   if (mode === 'stopped') {
@@ -417,15 +417,14 @@ new MutationObserver(layOut).observe(document.documentElement, { attributes: tru
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layOut);
 if (document.fonts) document.fonts.ready.then(layOut);
 
-let last = 0, drawing = 0, heavy = 0;
+let last = 0, drawing = 0;
 function wake() {
   if (!drawing) last = performance.now(), drawing = requestAnimationFrame(frame);
 }
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
-  heavy = dt > 0.045 ? heavy + dt : Math.max(0, heavy - dt);
-  if (heavy > 2 && picture.finest > 1) picture.finest = 1, heavy = 0, layOut();  // no help from a graphics chip, it seems
+
   const still = mode !== 'playing';
   const moving = picture.frame(still ? 0 : dt, calm.matches);
   drawing = moving && !still ? requestAnimationFrame(frame) : 0;

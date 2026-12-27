@@ -32,12 +32,30 @@ async function cockpit(aircraft, running) {
 const loudest = sound => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
 
 check(fleet.length === 25, 'there are 25 aircraft');
-check(page.length < 1.5e6, 'the page is under 1.5 MB');
+check(page.length < 950 * 1024, 'the page is under 950 KB');
 check(!/https?:\/\/(?!fonts\.(googleapis|gstatic)\.com)/.test(page), 'nothing is fetched but the lettering');
-const fans = new Function(`return ${page.match(/const fans = (\{[\s\S]*?\n\});/)[1]}`)();  // solid models
-for (const [id, f] of Object.entries(fans)) {
-  check(fleet.some(a => a.id === id && a.blades > 1), `${id}: a solid model needs an aircraft with blades`);
-  check(Object.values(f.blade).every(list => list.length === 5) && f.hub < f.lip.throat, `${id}: has all the figures of a blade`);
+// The solid models, without a graphics chip: their points, before anything is painted.
+const drawing = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(script => /^(\/\/.*\n)*(let Render|{)/.test(script) && script.includes('models')).join('\n');
+const { Render, models } = new Function(`${drawing}; return { Render, models };`)();
+check(Object.keys(models).length > 1, 'there are solid models');
+for (const id of Object.keys(models)) {
+  const a = fleet.find(a => a.id === id);
+  check(a, `${id}: a solid model needs an aircraft`);
+  if (!a) continue;
+  const { model, body, rotors } = Render.woven(a), all = [body, ...rotors.flatMap(r => [r.blade, r.hub])], count = all.reduce((n, m) => n + m.points, 0);
+  check(count < 70000, `${id}: has ${count} points, which takes too long`);
+  check(all.every(m => m.data.every(Number.isFinite)), `${id}: all its points are somewhere`);
+  check(rotors.length < 3 && rotors.every(r => r.blades > 1) && (a.blades === 0 || rotors.some(r => r.blades === a.blades)), `${id}: has ${a.blades} blades, like the plain drawing`);
+  check((model.cuts || []).length <= 8, `${id}: has no more than eight openings`);
+  check(!model.duct || model.duct.hub < model.duct.mouth && model.duct.face < 0, `${id}: its spinner fits through its mouth`);
+  for (const [k, r] of rotors.entries()) if (!r.free) {
+    const { data } = r.blade;
+    let astray = 0;
+    for (let i = 0; i < data.length; i += 12) if (Math.hypot(data[i], data[i + 1]) > 0.02 && data[i + 1] < 0) ++astray;
+    check(!astray, `${id}, rotor ${k}: its blade points up and stays on its side of the axis`);
+    const lopsided = (model.rotors[k].hub || []).some(p => [0.2, 0.7].some(v => { const [[x, y, z], [X, Y, Z]] = [p.at(0.1, v), p.at(0.6, v)]; return Math.abs(Math.hypot(x, y) - Math.hypot(X, Y)) + Math.abs(z - Z) > 1e-6; }));
+    check(!lopsided, `${id}, rotor ${k}: its hub is round, all else belongs to the blade`);
+  }
 }
 for (const [i, a] of fleet.entries()) {
   const fact = a.facts.map(f => f.join(' ')).find(f => /^(Fan|Propellers?|Main rotor) /.test(f));

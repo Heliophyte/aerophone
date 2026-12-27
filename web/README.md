@@ -28,8 +28,9 @@ worked out during the build and travel with the page.
 | `bridge.cpp` | the cockpit as C functions; `state()` and `describe()` answer in JSON |
 | `worker.js` | runs the engines a tenth of a second ahead, more if that proves too little |
 | `worklet.js` | plays finished blocks on the audio thread, nothing else |
-| `picture.js` | turns the engine at its real speed, and draws those that have no solid model |
-| `render.js` | the engine as a solid thing in daylight, drawn with WebGL 2 |
+| `picture.js` | turns the engine at its real speed, puts the dial round it, and has a plain drawing of each for devices that cannot do better |
+| `render.js` | the engine as a solid thing in daylight, drawn with WebGL 2: building blocks, light, stuffs, motion |
+| `models-fans.js` `models-jets.js` `models-props.js` `models-radials.js` | what the solid engines look like, a function for each |
 | `page.js` | controls, dials, browser audio |
 | `index.html` `page.css` | words and looks |
 
@@ -39,25 +40,104 @@ end. A device that cannot keep up hears fewer engines, and is told so.
 
 ## The solid engine
 
-So far one aircraft has it, the 757. Any other with a ducted fan follows from a set of
-figures in `fans`, at the top of `render.js`: the lines of lip and cowling, the size of
-the spinner, and for the blades angle, width, bend and thickness from hub to tip. The
-number of blades and the way they turn come from the catalogue. Propellers and pistons
-need meshes of their own; sky, apron, light and motion can stay as they are.
+All 25 aircraft have one: a function under their `id` in `models`, in one of the files
+`models-*.js`. An aircraft without keeps the plain drawing. Such a function gets the facts
+of the catalogue and returns lists of parts: what stands still, and for up to two rotors
+one blade and the hub. Everything is computed, there are no meshes or pictures from
+elsewhere.
 
-* The surroundings are computed once into a picture of the sky and the apron, which the
-  polished lip mirrors and from which all the soft light comes. Light also goes back and
-  forth inside the intake, and each point of a blade knows how much of the sky its
-  neighbours leave it.
-* All blades are alike, so all the fan can look like happens between one blade and the
-  next. That is painted once, in 24 to 64 steps. A running fan is a sum of these
-  pictures, weighted as an eye does it over 0.06 s, so there are no ghosts and no wheel
-  that seems to turn backwards at some speeds. The spiral is blurred by formula.
-* Close to rest the blades are drawn afresh in every frame if the device is quick enough.
-* The first picture comes after a fifth of the work. The rest follows in small
-  pieces, and nothing at all is drawn while nothing moves.
-* Without WebGL 2, after the third loss of the graphics chip, or where frames keep coming
-  late, the plain drawing takes over.
+* The surroundings are computed once into a picture of the sky and the apron, which all
+  metal mirrors and from which all the soft light comes. In an intake, light also goes
+  back and forth between the walls. Every point knows how much of the sky its neighbours
+  leave it. Sun, sky and the shadow on the page are the same for all aircraft.
+* What stands still is one picture. All blades are alike and the light does not move, so
+  what turns is kept as a block of numbers: radius, place between one blade and the next,
+  and direction on the clock face. A running propeller is a sum along the second of
+  these, weighted as an eye does it over 0.06 s. So it has no ghosts, and no wheel seems
+  to turn backwards. Paint on a spinner is blurred by formula. A wheel that stands is
+  painted in one piece where it stands, which gives it clean edges.
+* Turning parts are half transparent where they are blurred: cowling, page and shadows
+  show through, and the shadow the blades throw on the cowling is blurred with them. The
+  shadows of two propellers on one place take the sun away only once.
+* A fan in its duct, once its blades run together, is a veil: light and shade fade into each
+  other over a sixth of the clock face, and the vanes behind it show through, most at the
+  root. The glints on it are never quite steady.
+* The block has 96 directions on the clock face, 128 for a fan in a duct. A hard shadow of
+  the spinner on the blades would show them as teeth, so it is as soft as they lie apart.
+* A rotor whose axis does not point at you, like that of a helicopter, does not fit such a
+  block. All its positions between one blade and the next are painted, each blurred over
+  the way to the next, and near rest it is drawn afresh in every frame.
+* Compressors report nought while they still turn once or twice a second. From there the
+  picture lets them run out by itself, evenly, for some ten seconds.
+* The first picture comes after a fifth of the work, and until then the plain drawing
+  shows out of focus. That is why the plain drawing has the same colours. The rest follows
+  in small pieces, and nothing at all is drawn while nothing moves.
+* Without WebGL 2, or while the graphics chip is lost, the plain drawing takes over. Where
+  frames keep coming late or memory runs out, the picture of that one aircraft gets coarser
+  in two steps before it comes to that; the next aircraft starts one step better. After
+  three losses within a minute the chip is left alone until a minute has passed.
+* At a new size the old pictures are shown, scaled, until there are better ones.
+* The next aircraft uses the same graphics context; everything made for the one before is
+  deleted first.
+
+### Adding one
+
+Write a function under the aircraft's `id`, and build. The smallest that turns:
+
+```js
+const { lathe, blade, spinner } = shapes;
+models.example = ({ blades, clockwise }) => ({
+  middle: [0, 0, -0.4],
+  parts: lathe({ stuff: ['gloss', '#c9b283'], line: [[0.3, 0], [0.8, -0.15], [1, -0.7], [1, -2]] }),
+  rotors: [{
+    blades, z: 0.1,
+    blade: blade({ stuff: ['aluminium', { colour: '#8f9396', rough: 0.5 }], foot: 0.12, tip: 1.9, clockwise, blunt: 0.05, chord: [0.13, 0.25, 0.26, 0.18], stagger: [30, 55, 68, 74], thick: [0.9, 0.15, 0.08, 0.06], round: [1, 0, 0, 0] }),
+    hub: spinner({ stuff: 'polished', r: 0.28, long: 0.45, z: 0.05, bulge: 0.5 }),
+  }],
+});
+```
+
+x points right, y up, z towards you; the engine's axis is x = y = 0, and its cowling has a
+radius near 1. Angles run clockwise from the top. The building blocks are in `shapes`, in
+the first half of `render.js`, each with a few lines on its use: bodies of rotation, skins
+over any outline, tubes, boxes, openings, finned cylinders, blades, a whole engine pod.
+The table of stuffs follows them: `'gloss'`, `['gloss', '#e3b21c']`, or
+`['gloss', { colour, rough, metal, coat, grain }]`.
+
+| a model says | |
+|---|---|
+| `parts` | all that stands still, in any order |
+| `rotors` | none, one or two of `{ blades, z, blade, hub, paint, painted, uneven }`. `blade`: one of them, pointing up, or anything else that comes `blades` times. `hub`: bodies of rotation only. `paint(c)`: marks on it, on a canvas. `uneven`: how far apart cooling fins or the like are, which would else show as rings at speed |
+| | `against: true` turns the other way, `rest` radians ahead; `free: true` with `tilt`, `yaw`, `to` has an axis of its own and no hub |
+| `view` | where you stand: `{ away, left, below, to }`, 12 from there, 5 and 1 degrees off the axis |
+| `fit`, `middle` | rings `[radius, z]` that fill the dial, and the point in its centre; with a propeller, one on the axis |
+| `duct` | for a round intake, whose lip is at z = 0: what `pod()` returns. `odd`: for an intake that is not round, the radius of the engine at its end and the height of its roof |
+| `twin` | `[x, y, z]`: where the same engine stands once more. All parts that say `twin: true` and the rotors are drawn there again |
+| `cuts` | the holes that `mouth()` made; they go through every part that says `cut: true` |
+| `wing`, `glow`, `exposure` | a wing above; how much of the heat shows in stuffs that glow; rarely needed |
+
+What the makers of these 25 learned:
+
+* It is a sunny day: colours come out lighter than their number. White is `#eceae2`, the
+  black of a propeller `#1c1d1e`. The dark blades of a propeller need a `rough` of 0.7, and
+  their paint a `coat` as high, or the one at the lower left turns grey in the sun and
+  vanishes against the ground on every turn.
+* `dome()` makes a better spinner for a propeller than `spinner()`, whose point draws the light
+  to a star. `winged(spinner, …)` is a blade that comes out of a gap in it. Seen well from the
+  side, as with the Merlins, its foot must not reach too near to the axis: the spinner hides
+  only what lies further out than where its own tip appears.
+* An engine alone looks like a face. What gives the aircraft away is what stands behind: a
+  windscreen, a wing that runs out of the picture (`airframe()` in `models-props.js`).
+* A `skin(c, { wide, high })` is painted on a canvas wrapped round the part, `front(c)` on one
+  you look through. Seams and rivets, half transparent, make a cowling out of a balloon.
+* Propellers come to rest where `rest()` in `picture.js` says, so that they leave the
+  intakes and the name in sight. `rest` in the table `looks` there sets another angle.
+* A very thin bright line along a blade, like the front edge of `carbon`, ripples at one to
+  three turns a second. The fans get away with it, a propeller does not.
+* If a part is black, or lit from the wrong side, it is inside out: say `inside: true`.
+* Limits: 40 stuffs, 8 cuts, 70 000 points; most have 15 000 to 40 000. `test.mjs` checks
+  this and more. A mistake in a model shows as a warning in the browser's console and the
+  plain drawing on the page.
 
 ## Where it differs from the native cockpit
 
@@ -68,18 +148,36 @@ need meshes of their own; sky, apron, light and motion can stay as they are.
   left out can be fetched with the same two switches. "Engines one at a time", or the key
   `n`, brings back the choice of an engine. A real crew starts one engine after another,
   and so does the crew in that mode; otherwise it starts them all together.
-* **A fly-by needs running engines.** With cold ones, `view()` changes nothing and `state()`
-  says `asks`. Only `fly()` starts them, and only the visitor's second press calls it.
-* **The lever comes back.** A fly-by with the lever near idle raises it. Whoever leaves the
-  fly-by finds the lever where it was before.
+* **The page offers to start cold engines for a fly-by.** Neither starts them unasked. The
+  native cockpit passes over the fly-by and says why; here `view()` changes nothing and
+  `state()` says `asks`. Only `fly()` starts them, and only the visitor's second press
+  calls it.
 
 ## What to distrust
 
-* Blade counts come from the catalogue. The rest of the drawing is from memory: which way
-  an engine turns, the vanes in front of an F-104's or F-16's compressor, the intakes of
-  Concorde and the F-16, the flat belly of a 737's cowling, whose blades are black.
-* The shapes of the solid 757 engine are from memory too: they were judged by eye, not
-  taken from a drawing. Its speed on real phones is an estimate.
+* Blade counts and vanes come from the catalogue, and so does the way an engine turns. The
+  shapes are from memory and judged by eye, without photographs beside them. Looked up were
+  only the diameters and materials of the fans; propeller sizes of the Spitfire, P-51 and F4U;
+  bore and stroke of the Nieuport's rotary; rotor, cabin and height of the UH-1H; the
+  V-1's diameter, valve grid and three start nozzles. The proportions of the F-16's mouth
+  and nose, of Concorde's intake and of the propeller aircraft follow measurements of
+  FlightGear models, of which nothing was copied.
+* So from memory, and worth a look by somebody who knows them: hubs, spinner marks and the
+  twist of the fan blades, the ring of the 747's part-span arms, the flat belly of the 737;
+  everything on the outside of the F-104's J79 and its trolley; how deep Concorde's and the
+  F-16's engines sit, the ramps, the wall between Concorde's intakes and the wing above; the
+  F-16's canopy and strakes; windscreens, wings and struts of the Cessna, P92 and SR22; the
+  number of posts and bars in the V-1's grid; the Tu-95's struts and panels; the plumbing of
+  the radials. Two pages about the UH-1 found by search put its stabilizer bar above the
+  rotor. Paint, tips and dirt are invented: the cowls of the airliners have colours only to
+  tell them apart, no airline's.
+* Left out: the Huey's tail and its rotor, the wings and windscreens behind the Merlins, the
+  landing gear of all, the shaking of the V-1, the light of the reheat. The F-104 shows its
+  engine on a trolley, because its own intakes hide it.
+* The solid engines have been seen in Chromium's software renderer only. There, in a window
+  of 1280 by 800 on four cores, the first picture comes 3 to 5.5 s after opening and the last
+  polish after 6 to 31 s. Speed and looks on a real graphics chip, a phone, Safari and Firefox
+  are untested.
 * A piston engine here and on the desk is the same engine on another day: the last bit
   of a sine differs between the two, a cylinder fires one sample later, and from there
   on the dice fall differently. Jets agree to the last few bits.

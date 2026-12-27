@@ -40,6 +40,6 @@ const put = (page, mark, content) => {
 const escaped = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 let page = put(read('index.html'), '/* page.css */', read('page.css'));
 page = put(page, '/* data */', `const fleet = ${escaped(aircraft)};\nconst references = ${escaped(references)};\nconst engineBytes = '${code.toString('base64')}';`);
-for (const script of ['worker.js', 'worklet.js', 'render.js', 'picture.js', 'page.js']) page = put(page, `/* ${script} */`, read(script));
+for (const script of ['worker.js', 'worklet.js', 'render.js', ...['fans', 'jets', 'props', 'radials'].map(family => `models-${family}.js`), 'picture.js', 'page.js']) page = put(page, `/* ${script} */`, read(script));
 writeFileSync(at('dist', 'index.html'), page);
 console.log(`dist/index.html: ${Math.round(page.length / 1024)} KB, of which engines ${Math.round(code.length / 1024 * 4 / 3)} KB`);
