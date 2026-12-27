@@ -776,6 +776,7 @@ addEventListener('keydown', e => {
   if (list.open) return void (walk(key) && e.preventDefault());
   if (at.id === 'volume' && /^Arrow|Home|End|Page/.test(key)) return;
   if (at.tagName === 'BUTTON' && (key === ' ' || key === 'Enter')) return;
+  if (at.tagName === 'A' && key === 'Enter') return;
   const lever = at.id === 'lever';
   const once = action => { if (!e.repeat) action(); };  // held down, a switch is one press
   const stemKey = 'peijm'.indexOf(key);

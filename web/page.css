@@ -47,7 +47,8 @@ header { position: sticky; top: 0; z-index: 5; display: flex; align-items: cente
 .title { flex: none; }
 .word { font: 800 clamp(23px, 6.6vw, 27px)/1 var(--stencil); }
 .by { margin-top: 3px; font-size: 12px; line-height: 1.2; color: var(--faint); white-space: nowrap; }
-.by a { color: inherit; padding: 6px 0; }  /* more to hit than to see */
+.by a { color: inherit; margin: 0 -4px; padding: 6px 4px; }  /* more to hit than to see */
+.by a:focus-visible { outline-width: 2px; outline-offset: -4px; }  /* inside the header, below the name */
 .sound { display: flex; align-items: center; gap: clamp(8px, 2vw, 12px); font-size: 14px; }
 .sound input { width: clamp(64px, 18vw, 160px); height: 44px; margin: 0; accent-color: #f6f5ef; }
 @supports selector(::-moz-range-track) {  /* Firefox paints what is left of the way as pale as what is done; it wants to be told all of it, or nothing */

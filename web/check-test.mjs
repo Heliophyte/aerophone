@@ -29,6 +29,9 @@ const cases = [
   ['good: the policy of the brief', [], csp(policy)],
   ...counts ? [
     ['good, with a note: a policy without the script of the counter', [], { note: counted, ...csp(policy.replace(' https://static.cloudflareinsights.com', '')) }],
+    ['good, with a note: a policy that passes over all hosts', [], { note: counted, ...csp(`script-src 'strict-dynamic' ${hashes} 'wasm-unsafe-eval' https:; connect-src https:`) }],
+    ...["https://static.cloudflareinsights.com/beacon.min.js; connect-src cloudflareinsights.com", '*.cloudflareinsights.com; connect-src HTTPS://cloudflareinsights.com:443/cdn-cgi/rum', 'https:; connect-src *'].map(hosts => [`good, the counter let in by ${hosts}`, [], { quiet: true, ...csp(`script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: ${hosts}`) }]),
+    ['good, with a note: a wildcard that leaves out the way home of the counter', [], { note: counted, ...csp(`script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https:; connect-src *.cloudflareinsights.com`) }],
     ['good, with a note: a policy without the way home of the counter', [], { note: counted, ...csp(policy.replace("; connect-src https://cloudflareinsights.com", '')) }],
   ] : [],
   ['good: a policy for others things only', [], csp("upgrade-insecure-requests; frame-ancestors 'self'; object-src 'none'; img-src 'self'")],
@@ -107,7 +110,7 @@ const server = http.createServer((q, r) => {
       const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(detour)}`, here('check.mjs'), home, folder]);
       child.stdout.on('data', d => out += d), child.stderr.on('data', d => out += d), child.on('close', code => done([out, code]));
     });
-    const wrong = out.split('\n').filter(l => l.startsWith('WRONG')), noted = now[2]?.note, notes = out.split('\n').filter(l => l.startsWith('note') && (noted === counted || now[2]?.headers?.['content-security-policy'] === policy || !l.includes(counted)));
+    const wrong = out.split('\n').filter(l => l.startsWith('WRONG')), noted = now[2]?.note, notes = out.split('\n').filter(l => l.startsWith('note') && (noted === counted || now[2]?.quiet || now[2]?.headers?.['content-security-policy'] === policy || !l.includes(counted)));
     const fine = notes.length === (noted ? 1 : 0) && (!noted || notes[0].includes(noted)) && wrong.length === expected.length && expected.every(e => wrong.some(l => l.includes(e))) && code === (expected.length ? 1 : 0) && /^ok/m.test(out + (expected[0]?.startsWith('page is there') ? '\nok' : ''));
     if (!fine) ++bad;
     console.log(`${fine ? 'ok  ' : 'BAD '}  ${name}${wrong.length || !fine ? '\n' + (fine ? wrong.join('\n') : out).replace(/^/gm, '        ') : ''}`);

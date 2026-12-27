@@ -34,7 +34,7 @@ const loudest = sound => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 
 check(fleet.length === 25, 'there are 25 aircraft');
 check(page.length < 950 * 1024, 'the page is under 950 KB');
 const counter = /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "[0-9a-f]{32}", "spa": false\}'><\/script>\n/;
-const own = page.replace(counter, '').replace(/<!--[^]*?-->/g, '').replace(/<(link rel="canonical"|meta property="og:|a href=)[^>]*>/g, '');  // what names an address without fetching it
+const own = page.replace(counter, '').replace(/<!--[^]*?-->/g, '').replace(/<(link rel="canonical"|meta property="og:)[^>]*>|<a href="[^"]*">/g, '');  // what names an address without fetching it
 check(!/(https?:)?\/\/[a-z0-9-]+\.[a-z]/i.test(own.replace(/^\s*\/\/.*$/gm, '')), 'nothing is fetched from anywhere, but for the counter of a page that says so');
 check(counter.test(page) === page.includes('Visits are counted'), 'a page that counts its visits says so, and no other');
 check(page.match(/font\/woff2;base64/g)?.length === 4, 'the page brings its lettering');

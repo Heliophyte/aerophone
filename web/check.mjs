@@ -107,7 +107,9 @@ check('its sound is allowed', '', /\bautoplay=\(\)/.test(said('permissions-polic
 
 // The counter is no part of the page's own work: without it everything plays, and nobody knows that anybody came.
 if (/static\.cloudflareinsights\.com\/beacon/.test(mine || text)) {
-  const open = (host, rules) => policies.every(p => { const name = rules.find(name => p.has(name)); return !name || p.get(name).some(v => /^(\*|https:)$/.test(v) || v.replace(/^https:\/\//, '').replace(/\/$/, '') === host); });
+  // 'strict-dynamic' makes browsers pass over every host in the rule; a wildcard covers what lies below a name, but not the name itself.
+  const lets = (rule, host) => rule.some(v => { const [, name, path] = v.toLowerCase().match(/^(?:https?:\/\/)?([^/:]+)(?::(?:443|\*))?(\/.*)?$/) || []; return /^https?:$/i.test(v) || (name === '*' || name === host || name?.startsWith('*.') && host.endsWith(name.slice(1))) && /^(\/|\/beacon\.min\.js|\/cdn-cgi\/|\/cdn-cgi\/rum)?$/.test(path || ''); });
+  const open = (host, rules) => policies.every(p => { const name = rules.find(name => p.has(name)); return !name || lets(p.get(name), host) && !(rules.includes('script-src') && p.get(name).includes("'strict-dynamic'")); });
   note('its visits can be counted', !(open('static.cloudflareinsights.com', ['script-src-elem', ...script]) && open('cloudflareinsights.com', ['connect-src', 'default-src'])) && "the site's Content-Security-Policy keeps the counter out: it needs https://static.cloudflareinsights.com in script-src and https://cloudflareinsights.com in connect-src", 'Cloudflare Web Analytics; whether they are shows its dashboard');
 }
 
