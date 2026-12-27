@@ -609,6 +609,7 @@ void testCoach() {
         // Bytes, and every letter used is a single one.
         check(!says.text.empty() && says.text.size() <= 76, a.id + ": the coach's line fits the screen: " + says.text);
         check(says.key == 0 || says.key == 'x' || !t.automatic, "nobody disturbs the crew");
+        if (g.cylinders) check(says.text.find("flame") == std::string::npos && says.text.find("It burns") == std::string::npos, a.id + ": a piston engine fires, it does not burn: " + says.text);
         if (says.key != 0) check(says.text.find((says.key == ' ' ? std::string("space") : std::string(1, says.key)) + ": ") != std::string::npos, a.id + ": the key is named: " + says.text);
       }
     }

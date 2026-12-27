@@ -44,6 +44,10 @@ const std::multimap<std::string, Dial>& dials() {
       {"beaver", {1, 0, "RPM", 2300, 23}},
       {"corsair", {0, 0, "RPM", 750, 60}},
       {"corsair", {1, 0, "PROP", 1350, 14}},
+      {"corsair", {1, 0, "MAP", 54, 2}},
+      {"cessna172", {1, 0, "EGT", 700, 40}},
+      {"sr22", {1, 0, "EGT", 710, 40}},
+      {"rotax912", {1, 0, "EGT", 800, 30}},
       {"spitfire", {0, 0, "RPM", 675, 50}},
       {"spitfire", {1, 0, "RPM", 3000, 30}},
       {"spitfire", {1, 0, "PROP", 3000 * 21.0 / 44, 15}},
@@ -72,7 +76,9 @@ const std::multimap<std::string, Dial>& dials() {
       {"b727", {1, 0, "N1", 100, 1}},
       {"concorde", {0, 0, "N2", 66, 2}},
       {"f104", {0, 0, "RPM", 67, 1}},
+      {"f104", {1, 0, "EGT", 590, 10}},
       {"f16", {0, 0, "N2", 70, 1}},
+      {"pc12", {0, 0, "NG", 65, 1}},
       {"pc12", {0.5, 0, "PROP", 1700, 17}},
       {"c130", {0, 0, "PROP", 734, 8}},
       {"c130", {0.5, 0, "PROP", 1020, 10}},
@@ -364,7 +370,10 @@ void testStartAndStop(const Aircraft& aircraft, const Aspect& side, const Heard&
       const Telemetry t = engine->telemetry();
       check(std::abs(firstGauge(*engine)) < 0.05, "the first dial reads nothing " + when);
       if (!isPiston(aircraft)) return;
-      checkNear(reading(t, "MAP"), 29.9, 1.0, "manifold pressure is that of the day " + when);
+      // A rotary has no intake manifold to measure.
+      const bool gauged = std::any_of(t.gauges.begin(), t.gauges.end(), [](const Gauge& g) { return std::string(g.label) == "MAP"; });
+      check(gauged == (aircraft.id != "nieuport28"), "a pressure gauge where there is a pressure to read");
+      if (gauged) checkNear(reading(t, "MAP"), 29.9, 1.0, "manifold pressure is that of the day " + when);
       check(reading(t, "EGT") < 100.0, "nothing is hot " + when);
     };
     atRest("before the start");
@@ -537,6 +546,7 @@ struct Hand {
       if (itch < reaction) continue;
       itch = 0.0;
       if (says.key == ' ') {
+        if (const auto mark = startMarks.find(aircraft.id); !t.starter && mark != startMarks.end() && reading(t, mark->second.dial) > 21.0) fail("the coach sends the starter into an engine that turns too fast for it");
         engine.setStarter(!t.starter);
       } else {
         if (const auto mark = startMarks.find(aircraft.id); !t.fuel && mark != startMarks.end()) fuelledAt = reading(t, mark->second.dial);
@@ -788,7 +798,7 @@ void testLevers(const Aircraft& aircraft, const Aspect& side, const std::array<H
     check(engine->telemetry().phase == Phase::Off, "held down, it stops the engine");
   }
   if (aircraft.id == "a350") {
-    // Fan flutter: no steady running on the ground between 71.5 and 79.7 % N1.
+    // Fan flutter: no steady running on the ground between 67 and 79.7 % N1.
     for (const double lever : {0.60, 0.64, 0.68, 0.72}) {
       for (const bool crept : {false, true}) {
         auto parked = aircraft.makeEngine(5);
@@ -796,7 +806,7 @@ void testLevers(const Aircraft& aircraft, const Aspect& side, const std::array<H
         parked->setThrottle(lever);
         listen(*parked, crept ? 25.0 : 0.5, side);
         const double n1 = reading(parked->telemetry(), "N1");
-        check(n1 < 71.8 || n1 > 79.4, "the fan does not dwell in its flutter band: " + std::to_string(n1));
+        check(n1 < 67.3 || n1 > 79.4, "the fan does not dwell in its flutter band: " + std::to_string(n1));
       }
     }
   }

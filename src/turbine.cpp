@@ -183,7 +183,7 @@ class TurbineEngine final : public ShaftEngine {
     t.add({spec_.start.gauge, "C", core_.temperature(), core_.temperature() / scale, phase_ == Phase::Running ? 0.0 : spec_.start.limit / scale});
     if (spec_.shaftRpm > 0.0) t.add({"PROP", "rpm", now_.shaft * spec_.shaftRpm, now_.shaft / 1.1});
     if (spec_.reheat) t.add({"REHEAT", "%", reheat_ * 100.0, reheat_});
-    else t.add({"POWER", "%", now_.power * 100.0, now_.power});
+    else t.add({spec_.shaftRpm > 0.0 ? "POWER" : "THRUST", "%", now_.power * 100.0, now_.power});
     return t;
   }
 
@@ -231,9 +231,9 @@ class TurbineEngine final : public ShaftEngine {
   Advice advice() const {
     if (phase_ == Phase::Running) return Advice::Idle;
     // Fresh from full power it is hotter than any start may be, and none the worse for it.
-    if (core_.hot() && (core_.lit() || core_.speed() < spec_.start.cutout)) return fuel_ ? Advice::Hot : starter_ ? Advice::Purge : Advice::Hot;
+    if (core_.hot() && (core_.lit() || core_.speed() < spec_.start.cutout)) return fuel_ ? Advice::Hot : starter_ ? Advice::Purge : core_.speed() > kReengage ? Advice::Coasting : Advice::Hot;
     if (core_.lit() && core_.hung()) return Advice::Hung;
-    if (core_.lit()) return starter_ || core_.carriesItself() ? Advice::Climbing : Advice::StarterNow;
+    if (core_.lit()) return starter_ || core_.carriesItself() ? Advice::Climbing : Advice::StarterOut;
     if (fuel_ && !starter_ && core_.speed() < spec_.start.fuelOn) return Advice::NoStarter;
     if (fuel_) return core_.waiting() > 3.0 * spec_.start.lightSeconds ? Advice::NoLight : Advice::Lighting;
     if (!starter_) return phase_ == Phase::Off ? Advice::Rest : Advice::None;
@@ -241,6 +241,7 @@ class TurbineEngine final : public ShaftEngine {
     return core_.speed() < 0.97 * spec_.start.fuelOn ? Advice::Wait : Advice::FuelNow;
   }
 
+  static constexpr double kReengage = 0.20;     // of full speed: above it a real starter would be wrecked
   static constexpr double kProperPuddle = 1.5;  // what may lie there when the fuel catches, 1 = as usual
 
   // What the crew, or a FADEC, does.

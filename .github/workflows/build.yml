@@ -55,6 +55,8 @@ jobs:
       - name: Build and test
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          node web/build.mjs https://example.com/aerophone/
+          node web/check-test.mjs web/dist
           node web/build.mjs
           node web/test.mjs
       - uses: actions/upload-artifact@v7

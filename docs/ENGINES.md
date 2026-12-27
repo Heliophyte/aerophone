@@ -33,12 +33,15 @@ Notes
 
 * **GE9X**: a widely quoted 2510 rpm is a maximum, not the 100 % value.
 * **Trent XWB**: sources disagree on mass flow (about 1200 or 1436 kg/s). The type
-  certificate forbids steady running on the ground between 71.5 and 79.7 % N1
-  because of fan flutter; the simulated engine hurries through it.
+  certificate forbids steady running on the ground between 67 and 79.7 % N1 because of
+  fan flutter (from 71.5 % with the first software, which an airworthiness directive of
+  2019 took out of service); the simulated engine hurries through it.
 * **Trent 900**: idle N2 is quoted as both 50 and about 65 %; 50 is used.
 * **GEnx**: starts electrically, turning the core at about 22 % N2 for half a
   minute to straighten a bowed rotor. That duration comes from pilots' accounts;
   the crew here waits 30 s too, by hand you need not.
+* **Direction.** Seen from the front the GEnx turns clockwise, unlike the other big
+  GEs: the certificate says so, and GE's programme manager.
 * **CF6**: 107 % N1 is one real sea-level take-off (accident report, F-GITA).
 * **Estimated for all six**: jet velocities (derived from thrust and mass flow),
   combustor temperatures, blade counts of boosters, compressors and turbines, and
@@ -94,33 +97,38 @@ take-off, heard from the side, about 6 dB above the certificate value I remember
 
 | Engine | Aircraft | Sourced | Estimated |
 |---|---|---|---|
-| CFM56-7B | 737-800 | 5175 / 14 460 rpm, 24 blades, 1.549 m, idle about 20 / 60 %; 76 vanes and the booster, compressor and turbine blade counts (family figures, one source) | jet velocities, take-off N1 |
-| JT8D | 727-200 | 8590 / 12 250 rpm, mixed jet 448 m/s; 27 blades and 19 inlet vanes on the word of one enthusiast forum | idle speeds, nozzle size; compressor tones at 48, 56 and 66 per turn, read off a recording of an MD-80, whose JT8D is a later model; that inlet vanes take 5 dB off the buzz-saw is Heidmann's figure |
-| J79-GE-11A | F-104G | 7460 rpm, 17 stages, idle 67 %, howl at 82-83 % rpm | pitch of the howl (a guess), blade counts, jet velocities |
+| CFM56-7B | 737-800 | 5175 / 14 460 rpm, 24 blades, 1.549 m, idle about 20 / 60 %, bypass ratio 5.1 at 117 kN; 76 vanes and the booster, compressor and turbine blade counts (family figures, one source) | jet velocities, take-off N1 |
+| JT8D | 727-200 | 8590 / 12 250 rpm, mixed jet 448 m/s; 27 blades in the first of two fan stages and 19 inlet vanes on the word of two enthusiast sites | idle speeds, nozzle size; compressor tones at 48, 56 and 66 per turn, read off a recording of an MD-80, whose JT8D is a later model; that inlet vanes take 5 dB off the buzz-saw is Heidmann's figure |
+| J79-GE-11A | F-104G | 7460 rpm, 17 stages, idle 67 %, 590 C at full power without afterburner, howl at 82-83 % rpm | pitch of the howl (a guess), blade counts, jet velocities |
 | F110-GE-129 | F-16C | bypass 0.76, 122.5 kg/s, thrust, fan tip speed 427 m/s | both spool speeds, blade counts, jet velocities |
-| Olympus 593 | Concorde | 6500 / 8530 rpm, 884 m/s with reheat | blade counts, nozzle size, dry jet velocity |
-| PT6A-67P | PC-12 | 37 500 / 1700 rpm, 4 blades, 2.67 m | compressor blades; the winding intake takes 12 dB off the whine, set by recordings |
-| T56-A-15 | C-130H | 13 820 / 1020 rpm, 4 blades, 68 Hz blade rate | 4.115 m propeller, compressor blades; the intake takes 7 dB off the whine, likewise |
-| NK-12MV | Tu-95 | 8300 rpm, idle about 80 %, 4 + 4 blades, 5.6 m, 732 to 736 rpm (gear ratio disputed) | compressor blades, jet velocity |
+| Olympus 593 | Concorde | 6500 / 8530 rpm, 884 m/s with reheat; clockwise seen from the front (former crew) | blade counts, nozzle size, dry jet velocity |
+| PT6A-67P | PC-12 | 37 500 / 1700 rpm, 4 blades, 2.67 m (the NG of 2008 to 2015), idle about 65 % (an accident report) | compressor blades; the winding intake takes 12 dB off the whine, set by recordings |
+| T56-A-15 | C-130H | 13 820 / 1020 rpm, 4 blades, 68 Hz blade rate; rated at 4591 shp, limited in the aircraft to 19 600 in-lb, which is 4300 | 4.115 m propeller, compressor blades; the intake takes 7 dB off the whine, likewise |
+| NK-12MV | Tu-95 | 14 795 hp (15 000 metric, equivalent power: the jet is counted in), 8300 rpm, idle about 80 %, 4 + 4 blades, 5.6 m, 732 to 736 rpm (gear ratio disputed) | compressor blades, jet velocity |
 | T53-L-13B | UH-1H | 25 150 rpm, 324 / 1654 rpm rotors, diameters, chord, idle about 70 % | compressor blades, strength of the blade slap |
-| Argus As 014 | V-1 | pipe bore 0.384 m, length 3.66 m (weak source), 40 to 50 Hz, 2.2 or 2.7 kN (sources disagree); pulsejets do not pass 2.2 to 2.4 atm, says a [paper on this engine][V1SIM] | weight and travel of the flaps, burn time, how much one pulse differs from the next |
+| Argus As 014 | V-1 | pipe bore 0.384 m, length 3.66 m (weak source), 40 to 50 Hz, 2.2 to 3.5 kN (sources disagree, and mix rest with flight; the page says about 3); pulsejets do not pass 2.2 to 2.4 atm, says a [paper on this engine][V1SIM] | weight and travel of the flaps, burn time, how much one pulse differs from the next |
 
 ## Piston engines
 
 | Engine | Aircraft | Sourced | Estimated |
 |---|---|---|---|
 | Lycoming IO-360-L2A | Cessna 172S | bore, stroke, compression, firing order, 2700 rpm, 1.93 m propeller, four risers into one muffler | pipe lengths, valve timing, inertia |
-| Rotax 912 ULS | Tecnam P92 | bore, stroke, firing order, 5800 rpm, 51:21 gears, one muffler | propeller, pipe lengths, valve timing |
+| Rotax 912 ULS | Tecnam P92 | bore, stroke, firing order, 5800 rpm, 51:21 gears, one muffler; three blades of 1.70 m, one of several propellers in use (a Tecnam bulletin; the flight manual has two blades of 1.73 m) | pipe lengths, valve timing |
 | Continental IO-550-N | Cirrus SR22 | bore, stroke, firing order, 2700 rpm, 1.98 m three-blade propeller, two mufflers | pipe lengths, valve timing, idle speed |
 | P&W R-985 | DHC-2 Beaver | bore, stroke, firing order, valve timing, 2300 rpm, 2.59 m propeller, 10:1 blower, electric starter that turns the crank directly | collector path lengths, blower vanes, idle speed |
-| P&W R-2800-8 | F4U-1D Corsair | bore, stroke, firing order, 2700 rpm, 2:1 gears, 3.99 m propeller, 7.6:1 blower; three cylinders to a stack (modellers' forums) | which three, pipe lengths, blower vanes |
+| P&W R-2800-8 | F4U-1 Corsair | bore, stroke, firing order, 2700 rpm, 2:1 gears, 4.06 m propeller (3.99 m on the later F4U-1D), 54 inHg, 7.6:1 blower; three cylinders to a stack (modellers' forums) | which three, pipe lengths, blower vanes |
 | Merlin 66, V-1650-7 | Spitfire IX, P-51D | bore, stroke, firing order, valve timing, 3000 rpm, +18 lb and 61 inHg, idle 650 to 700 rpm, 44:21 and 48:23 gears, propeller diameters, blower ratios | stub length, blower vanes, blade chord |
 | Gnome 9N | Nieuport 28 | bore, stroke, 1350 rpm, 2.5 m propeller, exhaust opening | compression, lowest speed, firing order (forced by geometry) |
 
-The power the superchargers take from the crank (13 % of rated power, 6 % on the
-R-985) and how much they heat the charge are estimates, chosen so that rated power
+The power the superchargers take from the crank (13 % of rated power, 18 % on the
+R-2800, 6 % on the R-985) and how much they heat the charge are estimates, chosen so that rated power
 needs about the rated manifold pressure. So is the help the intake runners of the
 IO-360, IO-550 and Rotax give at full speed (10 to 15 %).
+
+A probe in the exhaust reads less than the gas that leaves the cylinder. The dials show
+96 % of its absolute temperature at idle and 82 % at full power, 91 % on the Rotax, so
+that the flat engines read what their owners report with a rich mixture: about 700 C, and
+800 on the Rotax. For the radials, the Merlins and the Gnome no such figures were found.
 
 Main sources: Lycoming [certified engine list][LYC] and Cessna 172S handbook;
 Rotax [operators][ROTAX] manual and EASA E.121; [Continental 550 sheet][CONT];
@@ -144,6 +152,7 @@ The tests hold the dials and the notes against these, together with the tables a
 | Olympus idle N2 | 66 % | 65 to 68 %, former crew |
 | F110 idle N2 | 70 % | estimate |
 | JT8D take-off N1 | 100 % | estimate |
+| PC-12 idle Ng | 65 % | an accident report (Canada, A01C0217) |
 | C-130 low-speed ground idle | 72 %, propeller 734 rpm | sourced (69 to 75.5 %) |
 | CFM56 core compressor, first stage | 38 blades | sourced for the family |
 | GE90 core compressor tone | 28 blades | inferred from a line in a recording |
@@ -191,11 +200,14 @@ engine from it.**
 * **What it leaves out.** Computers: the 777, 787, A350, A380 and a 747 with autostart
   time their own fuel, and the 787 has no manual start at all. Here you are the
   computer. Damage too: a real engine that had seen 1200 C would be on its way to the
-  workshop. The starter has no time limit, and there is no oil pressure to check. The
+  workshop. The starter has no time limit, and there is no oil pressure to check.
+  The coach does not send it back in above 20 % of full speed, where a real one would be
+  wrecked; the engine would let you. The
   crew begins with engine 1 or the left one; airlines have their own order, often the
   other way round (from memory, no source).
 * **Forgiving on purpose.** The J79 and Olympus take fuel at a tenth of their speed, so
-  there is little room to be early. On the Huey the fuel is set before the
+  there is little room to be early; they and the PC-12 start normally even with fuel at
+  40 % of the proper speed. On the Huey the fuel is set before the
   trigger is pulled and flows by itself at 8 to 13 %, so early does no harm.
 * **Time to idle** has a source for the GE90 (90 s with the computer's dry motoring,
   about 70 s by hand), the T56 and Trent 900 (each under 60 s) and the J79 (60 s at
@@ -229,7 +241,7 @@ Piston engines have no such speed; what counts is which comes first.
 
 Sourced from handbook extracts for the Cessna, Rotax and Cirrus. The warbirds rest on
 pilots' notes and simulator manuals, the Beaver on a pilot's article, and the
-cartridge starter of the F4U-1D on common knowledge that no manual extract confirmed.
+cartridge starter of the F4U-1 on its handbook; from the F4U-1D on it was electric (two forums).
 On the Spitfire the sources disagree: one edition of the Pilot's Notes has the cut-off
 open before cranking, with the booster pump off. The sequence here follows the other.
 

@@ -404,7 +404,7 @@ function* weave(parts, list) {
 // ------------------------------------------------------------------------ the light
 
 const common = `#version 300 es
-precision highp float; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler2DShadow;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler2DShadow;
 const float PI = 3.14159265, TAU = 6.2831853;
 uniform sampler2D env, duct; uniform sampler2DShadow shade;
 uniform vec3 sun, sunlight; uniform mat4 sunView;
@@ -978,6 +978,8 @@ Render = class {
     this.canvas = document.createElement('canvas');
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     if (!gl || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no WebGL2');
+    // Every WebGL 2 passes on 15 vectors or more. Firefox says 8 where it is told to resist fingerprinting, and holds us to it; that is too few for `body`.
+    if (gl.getParameter(gl.MAX_VARYING_VECTORS) < 15) throw new Error('a WebGL2 of half the size');
     this.parallel = gl.getExtension('KHR_parallel_shader_compile');
     this.vao = gl.createVertexArray();
     this.programs = {}, this.textures = {}, this.meshes = {}, this.rotors = [], this.frame = gl.createFramebuffer();

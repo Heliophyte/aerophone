@@ -177,7 +177,8 @@ class PistonEngine final : public Engine {
     t.advice = advice();
     const double rpm = std::abs(omegaSmooth_) * 60.0 / kTwoPi;  // it may kick back as it stops
     t.add({"RPM", "", rpm, rpm / spec_.schedule.back().rpm, phase_ == Phase::Running ? 0.0 : spec_.sparkRpm / spec_.schedule.back().rpm});
-    t.add({"MAP", "inHg", manifold_ / 3386.4, manifold_ / (spec_.maxManifold * 1e5)});
+    // A rotary draws its air through the valves in the heads: nothing there to put a gauge on.
+    if (!spec_.rotary) t.add({"MAP", "inHg", manifold_ / 3386.4, manifold_ / (spec_.maxManifold * 1e5)});
     if (spec_.propRatio != 1.0) t.add({"PROP", "rpm", rpm * spec_.propRatio, rpm / spec_.schedule.back().rpm});
     t.add({"EGT", "C", probeTemp_ - 273.15, (probeTemp_ - 273.15) / 1000.0});
     return t;
@@ -336,9 +337,10 @@ class PistonEngine final : public Engine {
     if (rpm < 0.3 * idleRpm) manifold_ += (kAtmosphere - manifold_) * smoothingCoeff(0.6, dt);
     chargeTemp_ = kManifoldTemp + kBoostHeating * std::max(0.0, manifold_ / 1e5 - 1.0);
 
-    // The probe sees burnt gas only while something burns.
+    // The probe sees burnt gas only while something burns. It reads less than the gas that
+    // leaves the cylinder: it sits between the pulses, and in a mixture that is rich for power.
     const bool burning = mixture_ > 0.0;
-    probeTemp_ += ((burning ? exhaustTemp_ : kAmbient) - probeTemp_) * smoothingCoeff(burning ? 1.0 : 12.0, dt);
+    probeTemp_ += ((burning ? exhaustTemp_ * lerp(0.96, spec_.probeAtPower, loadFraction_) : kAmbient) - probeTemp_) * smoothingCoeff(burning ? 1.0 : 12.0, dt);
     setExhaustGas(exhaustTemp_);
     for (Outlet& o : outlets_) {
       const double speed = std::abs(o.velocity);
