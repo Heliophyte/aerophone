@@ -1,8 +1,9 @@
 # aerophone in a browser
 
 One page, `dist/index.html`, with everything in it. It works from a web server, inside a
-sandboxed frame, and by double-clicking the file, and asks no other site for anything. The
-lettering (Big Shoulders and B612) is built in from `fonts`, where its licences are, too.
+sandboxed frame, and by double-clicking the file, and asks no other site for anything, unless
+you have its visits counted (see below). The lettering (Big Shoulders and B612) is built in
+from `fonts`, where its licences are, too.
 
 All sound comes from the C++ in `../src`, compiled to WebAssembly. So do the start
 procedures, what the coach says, the facts about the aircraft and the levels.
@@ -31,6 +32,15 @@ shared links, 1200 by 630. The build only copies that picture: it was taken of t
 take it anew when the 757 changes its looks. `check.mjs` fetches the page as a browser
 would, compares it with the one in `web/dist`, and says what the server does wrong and what
 to do about it. It cannot hear: listen as well.
+
+Two options, after the address, are for the site it goes to:
+
+    --by "Name: what they do"   signs the page at top and bottom, with a link to that site's front page
+    --cloudflare TOKEN          has Cloudflare Web Analytics count the visits, and says so at the bottom
+
+The token stands in the snippet that Cloudflare gives you, and one token is good for all pages
+of a site. The counter is told not to follow changes of address inside the page
+(`"spa": false`), because each choice of an aircraft is one. If it is blocked, nothing else is.
 
 ## Parts
 

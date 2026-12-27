@@ -105,6 +105,12 @@ const bound = policies.find(p => p.has('sandbox') && !p.get('sandbox').includes(
 if (bound || typed) check('no other rule of the policy is in its way', bound ? 'sandbox without allow-scripts: nothing on the page works' : 'require-trusted-types-for takes the thread of its own from the engines: leave it out for this address');
 check('its sound is allowed', '', /\bautoplay=\(\)/.test(said('permissions-policy')) && 'autoplay=() is no trouble here, because nothing sounds before the first press');
 
+// The counter is no part of the page's own work: without it everything plays, and nobody knows that anybody came.
+if (/static\.cloudflareinsights\.com\/beacon/.test(mine || text)) {
+  const open = (host, rules) => policies.every(p => { const name = rules.find(name => p.has(name)); return !name || p.get(name).some(v => /^(\*|https:)$/.test(v) || v.replace(/^https:\/\//, '').replace(/\/$/, '') === host); });
+  note('its visits can be counted', !(open('static.cloudflareinsights.com', ['script-src-elem', ...script]) && open('cloudflareinsights.com', ['connect-src', 'default-src'])) && "the site's Content-Security-Policy keeps the counter out: it needs https://static.cloudflareinsights.com in script-src and https://cloudflareinsights.com in connect-src", 'Cloudflare Web Analytics; whether they are shows its dashboard');
+}
+
 // ------------------------------------------------------------------- what others get to see of it
 
 const head = text.slice(0, text.search(/<body\b|<\/style>/i)), tag = (pattern, value) => head.match(new RegExp(`<[^>]*${pattern}[^>]*>`, 'i'))?.[0].match(new RegExp(`\\b${value}="?([^"\\s>]+)`, 'i'))?.[1] || '';

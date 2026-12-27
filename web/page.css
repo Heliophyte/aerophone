@@ -44,7 +44,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* ------------------------------------------------------------------ the top edge */
 
 header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 56px; padding: 0 var(--gutter); background: var(--asphalt); color: #f6f5ef; --focus: #f6f5ef; }
-.word { flex: none; font: 800 clamp(23px, 6.6vw, 27px)/1 var(--stencil); }
+.title { flex: none; }
+.word { font: 800 clamp(23px, 6.6vw, 27px)/1 var(--stencil); }
+.by { margin-top: 3px; font-size: 12px; line-height: 1.2; color: var(--faint); white-space: nowrap; }
+.by a { color: inherit; padding: 6px 0; }  /* more to hit than to see */
 .sound { display: flex; align-items: center; gap: clamp(8px, 2vw, 12px); font-size: 14px; }
 .sound input { width: clamp(64px, 18vw, 160px); height: 44px; margin: 0; accent-color: #f6f5ef; }
 @supports selector(::-moz-range-track) {  /* Firefox paints what is left of the way as pale as what is done; it wants to be told all of it, or nothing */
@@ -243,7 +246,9 @@ figcaption { font-size: 15px; margin-top: 10px; color: var(--quiet); min-height:
 .keys dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 8px 40px; }
 .keys div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
 .keys dt { font-weight: 700; }
-footer.band { background: var(--asphalt); color: var(--faint); padding-top: 0; font-size: 15px; }
+footer.band { background: var(--asphalt); color: var(--faint); padding-top: 0; font-size: 15px; --focus: #f6f5ef; }
+footer p + p { margin-top: 8px; }
+footer a { color: #f6f5ef; }
 /* Comes after the scripts, so whoever gets to see it has a page on which nothing works. */
 .trouble { position: fixed; z-index: 6; inset: auto 0 0; padding: 20px var(--gutter); background: var(--red); color: #fff; }
 [data-mode] .trouble { display: none; }
@@ -255,6 +260,7 @@ footer.band { background: var(--asphalt); color: var(--faint); padding-top: 0; f
 }
 @media (hover: hover) {
   button:not(:disabled):hover { filter: brightness(1.12); }
+  .by a:hover { color: #f6f5ef; }
 }
 
 /* ------------------------------------------------------------------- more room */
