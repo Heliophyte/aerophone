@@ -10,6 +10,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 
 const here = name => fileURLToPath(new URL(name, import.meta.url)), folder = process.argv[2] || here('aerophone');
 const page = readFileSync(join(folder, 'index.html'), 'utf8'), png = readFileSync(join(folder, 'preview.png'));
+const licences = readFileSync(join(folder, 'licenses.txt'));
 const home = page.match(/rel="canonical" href="([^"]+)"/)[1], site = new URL(home).origin, other = Buffer.from(png);
 other[19] = 5;  // another width in its head
 const hashes = [...page.matchAll(/<script>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
@@ -33,6 +34,8 @@ const cases = [
   ['good: both ways without a redirect', [], { on: { '/aerophone': 'page' } }],
   ['good: nobody at port 80', [], { http: 'closed' }],
   ['good: a hardened site', [], { headers: { 'permissions-policy': 'autoplay=(), camera=()', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp', 'strict-transport-security': 'max-age=63072000' } }],
+  ['only the beginning of it', ['page is there: only its first 10000 bytes'], { page: p => p.slice(0, 10000) }],
+  ['an empty file', ['page is there: only its first 0 bytes'], { page: () => '' }],
   ['nothing there', ['page is there'], { on: { '/aerophone/': send(404) } }],
   ["the site's own page instead", ['page is there'], { on: { '/aerophone/': shell } }],
   ['a guard against robots', ['page is there: status 200: the site keeps'], { on: { '/aerophone/': send(200, { 'content-type': 'text/html' }, '<!DOCTYPE html><html><head><title>One moment, please...</title></head><body>Please wait while your request is being verified...</body></html>') } }],
@@ -44,8 +47,8 @@ const cases = [
   ['sent as text', ['sent as a page'], says('content-type', 'text/plain')],
   ['sent for saving', ['sent as a page'], says('content-disposition', 'attachment; filename=index.html')],
   ['another charset', ['sent as a page'], says('content-type', 'text/html; charset=ISO-8859-1')],
-  ['not compressed', ['compressed'], { plain: true }],
-  ['kept for a year', ['new version'], says('cache-control', 'public, max-age=31536000, immutable')],
+  ['good, with a note: not compressed', [], { plain: true, note: 'compressed' }],
+  ['good, with a note: kept for a year', [], { note: 'new version', ...says('cache-control', 'public, max-age=31536000, immutable') }],
   ['an old copy in the cache', ['unchanged: an old copy'], { page: p => p.replace('Bring it to life', 'Start'), query: 'page' }],
   ['an older version', ['unchanged: another version'], { page: p => p.replace('Bring it to life', 'Start') }],
   ['a script put in', ['unchanged: something was put into it, "<script>'], { page: p => p.replace('</body>', '<script>dataLayer = []</script></body>') }],
@@ -64,9 +67,11 @@ const cases = [
   ['a policy without styles', ['looks'], csp(policy.replace("style-src 'unsafe-inline'", "style-src 'self'"))],
   ['a policy in the page', ['unchanged: something was put', 'engines may run', 'thread of their own', 'best way out'], { page: p => p.replace('</head>', `<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'"></head>`) }],
   ['a sandbox', ['no other rule'], csp('sandbox allow-forms')],
-  ['no picture', ['picture'], { on: { '/aerophone/preview.png': send(404) } }],
-  ['the picture as a page', ['picture'], { on: { '/aerophone/preview.png': shell } }],
-  ['a picture of another size', ['picture'], { on: { '/aerophone/preview.png': send(200, { 'content-type': 'image/png' }, other) } }],
+  ['half a picture', ['preview.png arrived'], { on: { '/aerophone/preview.png': send(200, { 'content-type': 'image/png' }, png.subarray(0, 100000)) } }],
+  ['no licences', ['licenses.txt arrived'], { on: { '/aerophone/licenses.txt': send(404) } }],
+  ['no picture', ['picture for shared', 'preview.png arrived'], { on: { '/aerophone/preview.png': send(404) } }],
+  ['the picture as a page', ['picture for shared', 'preview.png arrived'], { on: { '/aerophone/preview.png': shell } }],
+  ['a picture of another size', ['picture for shared', 'preview.png arrived'], { on: { '/aerophone/preview.png': send(200, { 'content-type': 'image/png' }, other) } }],
   ['the site lives at www', ['canonical', 'og:url'], { www: true }],
   ['kept from search engines', ['search engines'], says('x-robots-tag', 'noindex, nofollow')],
 ];
@@ -83,6 +88,7 @@ const server = http.createServer((q, r) => {
   if (typeof answer === 'function') { const { status, headers, body } = answer(); return reply(status, headers, body); }
   if (!answer && pathname === '/aerophone') return reply(308, { location: '/aerophone/' + search });
   if (pathname === '/aerophone/preview.png') return reply(200, { 'content-type': 'image/png' }, png);
+  if (pathname === '/aerophone/licenses.txt') return reply(200, { 'content-type': 'text/plain' }, licences);
   if (!answer && !/^\/aerophone\/(index\.html)?$/.test(pathname)) return reply(404, {});
   const body = Buffer.from(o.page && !(search && o.query === 'page') ? o.page(page) : page), headers = { ...good, ...o.headers };
   o.plain ? reply(200, headers, body) : o.brotli ? reply(200, { ...headers, 'content-encoding': 'br' }, brotliCompressSync(body, { params: { 1: 3 } })) : reply(200, { ...headers, 'content-encoding': 'gzip' }, gzipSync(body, { level: 1 }));
@@ -96,8 +102,8 @@ const server = http.createServer((q, r) => {
       const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(detour)}`, here('check.mjs'), home, folder]);
       child.stdout.on('data', d => out += d), child.stderr.on('data', d => out += d), child.on('close', code => done([out, code]));
     });
-    const wrong = out.split('\n').filter(l => l.startsWith('WRONG'));
-    const fine = wrong.length === expected.length && expected.every(e => wrong.some(l => l.includes(e))) && code === (expected.length ? 1 : 0) && /^ok/m.test(out + (expected[0]?.startsWith('page is there') ? '\nok' : ''));
+    const wrong = out.split('\n').filter(l => l.startsWith('WRONG')), notes = out.split('\n').filter(l => l.startsWith('note')), noted = now[2]?.note;
+    const fine = notes.length === (noted ? 1 : 0) && (!noted || notes[0].includes(noted)) && wrong.length === expected.length && expected.every(e => wrong.some(l => l.includes(e))) && code === (expected.length ? 1 : 0) && /^ok/m.test(out + (expected[0]?.startsWith('page is there') ? '\nok' : ''));
     if (!fine) ++bad;
     console.log(`${fine ? 'ok  ' : 'BAD '}  ${name}${wrong.length || !fine ? '\n' + (fine ? wrong.join('\n') : out).replace(/^/gm, '        ') : ''}`);
   }

@@ -3,7 +3,7 @@
 // Emscripten turns the engines and bridge.cpp into WebAssembly. The facts about
 // the aircraft and their reference levels are then asked of the result, so that
 // the page has them at once. With an address, the page also says where it lives and which
-// picture (preview.png, which then lies beside it) stands for it where a link to it is shared.
+// picture stands for it where a link to it is shared; that picture and the licences then lie beside it.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -60,6 +60,13 @@ page = put(page, '/* page.css */', read('page.css'));
 page = put(page, '/* data */', `const fleet = ${escaped(aircraft)};\nconst references = ${escaped(references)};\nconst engineBytes = '${code.toString('base64')}';`);
 for (const script of ['worker.js', 'worklet.js', 'render.js', ...['fans', 'jets', 'props', 'radials'].map(family => `models-${family}.js`), 'picture.js', 'page.js']) page = put(page, `/* ${script} */`, read(script));
 writeFileSync(at('dist', 'index.html'), page);
-rmSync(at('dist', 'preview.png'), { force: true });
-if (address) copyFileSync(at('preview.png'), at('dist', 'preview.png'));
+for (const name of ['preview.png', 'licenses.txt']) rmSync(at('dist', name), { force: true });
+if (address) {
+  copyFileSync(at('preview.png'), at('dist', 'preview.png'));
+  const parts = [
+    ['The page, its engines and preview.png', '../LICENSE'], ['The lettering B612, a part of the original font', 'fonts/OFL-B612.txt'],
+    ['The lettering Big Shoulders and Big Shoulders Stencil, parts of the original fonts', 'fonts/OFL-Big-Shoulders.txt'], ['musl, the C library compiled into the engines', 'musl-license.txt'],
+  ].map(([what, file]) => `${what}\n${'='.repeat(what.length)}\n\n${read(file).trim()}\n`);
+  writeFileSync(at('dist', 'licenses.txt'), 'Aerophone: the licences of what is in this folder\n\n\n' + parts.join('\n\n').replace(/\r/g, ''));
+}
 console.log(`dist/index.html: ${Math.round(page.length / 1024)} KB, of which engines ${Math.round(code.length / 1024 * 4 / 3)} KB`);

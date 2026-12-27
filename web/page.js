@@ -593,6 +593,8 @@ function guide(s, a) {
 }
 // The lever goes up for a fly-by and comes back afterwards. Whoever sees it move learns why.
 function arrived(from, to) {
+  // On a phone the button for it lies a screen below the sky.
+  if (to.view === 'flyby' && $('engine').getBoundingClientRect().bottom < innerHeight / 2) scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
   const percent = Math.round(100 * to.lever);
   if (to.raised) notice(`${from.running ? 'The' : to.count > 1 ? 'They are running, and the' : 'It is running, and the'} lever went up to ${percent} %. Nobody flies past at idle.`, 7);
   else if (from.view === 'flyby' && from.lever !== to.lever) notice(`Back from the fly-by, and the lever is back ${percent < 5 ? 'at idle' : `at ${percent} %`}.`, 5);

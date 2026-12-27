@@ -25,11 +25,12 @@ For a page that others will link to, say where it is going to live:
     node web/build.mjs https://the.site/aerophone/
     node web/check.mjs https://the.site/aerophone/ web/dist     # once it is there
 
-Both files in `web/dist` belong there. The page then names that address as its own, and
-`preview.png` beside it as the picture for shared links, 1200 by 630. The build only copies
-that picture: it was taken of the page, so take it anew when the 757 changes its looks.
-`check.mjs` fetches the page as a browser would, compares it with the one in `web/dist`, and
-says what the server does wrong and what to do about it. It cannot hear: listen as well.
+All three files in `web/dist` belong there: the page, `preview.png` and `licenses.txt`. The
+page then names that address as its own, and `preview.png` beside it as the picture for
+shared links, 1200 by 630. The build only copies that picture: it was taken of the page, so
+take it anew when the 757 changes its looks. `check.mjs` fetches the page as a browser
+would, compares it with the one in `web/dist`, and says what the server does wrong and what
+to do about it. It cannot hear: listen as well.
 
 ## Parts
 

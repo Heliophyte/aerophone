@@ -1,6 +1,7 @@
 // node check.mjs https://the.site/aerophone/ [folder]: fetches the deployed page as a visitor's browser would and says, a line
-// for each check, what is right and what to do about the rest. Ends with 1 if anything is wrong. Node 18 or newer, nothing else.
-// The folder holds the index.html and preview.png that were to be put there: "aerophone" beside this file, unless told otherwise.
+// for each check, what is right and what to do about the rest. Ends with 1 if anything is WRONG; what is only slower or less handy
+// than it could be is a "note". Node 18 or newer, nothing else.
+// The folder holds the files that were to be put there: "aerophone" beside this file, unless told otherwise.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,8 @@ const sum = bytes => createHash('sha256').update(bytes).digest();
 const browser = { accept: 'text/html,application/xhtml+xml,image/png,*/*;q=0.8', 'accept-language': 'en', 'accept-encoding': 'gzip, deflate, br', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
 
 let wrong = 0;
-const check = (what, fault, remark) => { if (fault) ++wrong; console.log(`${fault ? 'WRONG' : 'ok   '}  ${what}${fault || remark ? `: ${fault || remark}` : ''}`); };
+const check = (what, fault, remark, word = 'WRONG') => { if (fault && word === 'WRONG') ++wrong; console.log(`${fault ? word : 'ok   '}  ${what}${fault || remark ? `: ${fault || remark}` : ''}`); };
+const note = (what, fault, remark) => check(what, fault, remark, 'note ');
 const end = async () => { console.log(wrong ? `\n${wrong} to put right` : '\nall well, as far as this can tell: now listen to it in a browser'); await new Promise(done => process.stdout.write('', done)); process.exit(wrong ? 1 : 0); };
 
 // Follows redirects by hand, because where they lead is half of the story.
@@ -36,7 +38,9 @@ async function get(address) {
 const ours = r => r.bytes?.includes('const engineBytes');
 const titled = r => String(r.bytes).match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'without a title';
 const guarded = r => r.headers.has('cf-mitigated') || /^(403|429)$/.test(r.status) || /^(one|just a) moment\b/i.test(titled(r));
-const missing = r => r.trouble || (guarded(r) ? `status ${r.status}: the site keeps this program out, a password or a guard against robots perhaps; look with a browser` : r.status === 404 ? 'status 404, nothing there: is the folder in what the site publishes, and does the site hand on this address?' : r.status !== 200 ? `status ${r.status}` : `another page came, "${titled(r)}": the site answers this address itself instead of sending the file`);
+const mine = own('index.html');
+const begun = r => r.status === 200 && r.bytes.length < 1e5 && (!r.bytes.length || mine?.subarray(0, r.bytes.length).equals(r.bytes));
+const missing = r => r.trouble || (begun(r) ? `only its first ${r.bytes.length} bytes are there: upload it again, as a binary file` : '') || (guarded(r) ? `status ${r.status}: the site keeps this program out, a password or a guard against robots perhaps; look with a browser` : r.status === 404 ? 'status 404, nothing there: is the folder in what the site publishes, and does the site hand on this address?' : r.status !== 200 ? `status ${r.status}` : `another page came, "${titled(r)}": the site answers this address itself instead of sending the file`);
 
 // ------------------------------------------------------------ is it there, and is it all of it
 
@@ -53,7 +57,6 @@ check('it opens without the slash at the end, too', ours(without) ? '' : `${bare
 const asked = await get(`${start}?utm_source=check`);
 check('it opens with a query behind it', ours(asked) ? '' : `${start}?utm_source=check gives ${missing(asked)}. Links in newsletters look like that`);
 
-const mine = own('index.html');
 // What has happened to the page on its way, judged by its lines.
 function change(was, is) {
   const [a, b] = [was, is].map(s => new Set(s.split('\n'))), fresh = [...b].filter(l => !a.has(l)), gone = [...a].filter(l => !b.has(l)), odd = /\u00c2[\u0080-\u00bf]|\u00c3[\u0080-\u00bf]|\u00e2\u20ac/;
@@ -76,9 +79,9 @@ else {
 
 const said = name => page.headers.get(name) || '', type = said('content-type'), charset = type.match(/charset="?([\w-]+)/i)?.[1];
 check('it is sent as a page', !/^text\/html\b/i.test(type) ? `content-type is "${type || 'missing'}", so browsers show its text or save it: send text/html; charset=utf-8` : charset && !/^utf-?8$/i.test(charset) ? `content-type says ${charset}: make that charset=utf-8` : /^attachment/i.test(said('content-disposition')) && 'content-disposition makes browsers save it: take that header away', charset ? type : `${type}, and the page says itself that it is UTF-8`);
-check('it is compressed', !/\b(gzip|br|zstd|deflate)\b/.test(said('content-encoding')) && `${Math.round(page.bytes.length / 1024)} KB travel where ${Math.round(gzipSync(page.bytes).length / 1024)} would do: switch on gzip or brotli for text/html`, said('content-encoding'));
+note('it is compressed', !/\b(gzip|br|zstd|deflate)\b/.test(said('content-encoding')) && `${Math.round(page.bytes.length / 1024)} KB travel where ${Math.round(gzipSync(page.bytes).length / 1024)} would do: switch on gzip or brotli for text/html`, said('content-encoding'));
 const age = /no-cache|no-store/.test(said('cache-control')) ? 0 : Number(said('cache-control').match(/\bmax-age=(\d+)/)?.[1] || 0);
-check('a new version will get through', age > 86400 && `browsers keep this copy for ${Math.round(age / 86400)} days, whatever is put there later (cache-control: ${said('cache-control')}): an hour is enough for this address`);
+note('a new version will get through', age > 86400 && `browsers keep this copy for ${Math.round(age / 86400)} days, whatever is put there later (cache-control: ${said('cache-control')}): an hour is enough for this address`);
 
 // Every policy has a say, those in the page included. For each part of the page: which rule is in charge of it, and does that let it be?
 const policies = [...said('content-security-policy').split(','), ...[...text.matchAll(/<meta[^>]+http-equiv="?content-security-policy"?[^>]*?content="([^"]*)"/gi)].map(m => m[1].replace(/&#39;|&#x27;|&apos;/g, "'"))]
@@ -109,6 +112,11 @@ const named = { canonical: tag('rel="?canonical', 'href'), 'og:url': tag('"?og:u
 for (const [name, address] of Object.entries(named)) check(`${name} says where it is`, !same(address, page.url.origin + page.url.pathname) && `it says ${address || 'nothing'}, but the page is at ${page.url.origin + page.url.pathname}: put it there, or have the page built for this address`);
 const image = tag('"?og:image"?\\s', 'content'), picture = image ? await get(new URL(image, page.url)) : { trouble: 'the page names none (og:image)' }, b = picture.bytes || Buffer.alloc(0), size = b.length > 24 && b.subarray(1, 4).equals(Buffer.from('PNG')) ? `${b.readUInt32BE(16)} x ${b.readUInt32BE(20)}` : '';
 check('the picture for shared links is there', picture.trouble || (picture.status !== 200 ? `status ${picture.status} for ${image}: preview.png belongs beside index.html` : !/^image\/png\b/.test(picture.headers.get('content-type')) ? `${image} is sent as "${picture.headers.get('content-type')}" instead of image/png` : size !== '1200 x 630' && `${image} is ${size || 'no PNG'} instead of 1200 x 630`), size);
+// What lies beside the page has to have arrived whole, too.
+for (const name of ['preview.png', 'licenses.txt']) {
+  const there = own(name), r = there && await get(new URL(name, start));
+  if (there) check(`${name} arrived unchanged`, r.trouble || (guarded(r) ? `status ${r.status}: the site keeps this program out` : r.status !== 200 ? `status ${r.status}: it belongs beside index.html` : !there.equals(r.bytes) && `it differs from the one in ${folder}, ${r.bytes.length} bytes instead of ${there.length}: upload it again, as a binary file`));
+}
 const robots = said('x-robots-tag') + ' ' + tag('name="?robots', 'content');
 check('search engines may list it', /\b(noindex|none)\b/i.test(robots) && `the site says "${robots.trim()}": take that away for this address once it is meant to be found`);
 await end();
