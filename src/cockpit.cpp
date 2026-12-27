@@ -163,12 +163,12 @@ void runCockpit(const Aircraft& first, const SceneOptions& options, bool running
   SpectrumDisplay display;
 
   View view = options.view;
-  double throttle = 0.0;
+  double throttle = 0.0, throttleBefore = 0.0;  // now, and before the fly-by
   bool special = false;
   std::array<bool, kStemCount> muted{};
   std::size_t selected = 0;  // the engine that starter and fuel work on
   SwitchKey starterKey, fuelKey, specialKey;
-  double crewCalled = -10.0;
+  double crewCalled = -10.0, flybyMissed = -10.0;
   const auto seconds = [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
 
   enum class Engines { Cold, Running, AsTheyAre };
@@ -255,14 +255,22 @@ void runCockpit(const Aircraft& first, const SceneOptions& options, bool running
       if (key == static_cast<int>(Key::Right) || key == static_cast<int>(Key::Left)) {
         index = (index + (key == static_cast<int>(Key::Right) ? 1 : all.size() - 1)) % all.size();
         throttle = view == View::Flyby ? all[index].flybyThrottle : 0.0;
+        throttleBefore = 0.0;
         special = false;
         selected = 0;
         reload = view == View::Flyby || runningEngines > 0 ? Engines::Running : Engines::Cold;
       }
       if (key == 'v') {
-        view = view == View::Ramp ? View::Cockpit : (view == View::Cockpit ? View::Flyby : View::Ramp);
-        if (view == View::Flyby && throttle < 0.3) throttle = all[index].flybyThrottle;
-        reload = allRun || view == View::Flyby ? Engines::Running : reload.value_or(Engines::AsTheyAre);
+        // Nothing flies past on engines that stand still, and nobody starts them unasked.
+        const bool flies = reload ? *reload == Engines::Running : allRun;
+        if (view == View::Flyby) throttle = throttleBefore;  // the lever was raised for the pass only
+        if (view == View::Cockpit && !flies) flybyMissed = seconds();
+        view = view == View::Ramp ? View::Cockpit : (view == View::Cockpit && flies ? View::Flyby : View::Ramp);
+        if (view == View::Flyby) {
+          throttleBefore = throttle;
+          if (throttle < 0.3) throttle = all[index].flybyThrottle;
+        }
+        reload = flies ? Engines::Running : reload.value_or(Engines::AsTheyAre);
       }
       static const std::string stemKeys = "peijm";  // propeller exhaust inlet jet mechanical
       if (const auto k = key < 128 ? stemKeys.find(static_cast<char>(key)) : std::string::npos; k != std::string::npos) {
@@ -285,7 +293,8 @@ void runCockpit(const Aircraft& first, const SceneOptions& options, bool running
     panel += std::string("   starter ") + lamp(gauges.starter) + "   " + a.start.lamp + " " + lamp(gauges.fuel);
     if (engines > 1) panel += format("   %zu running", runningEngines);
     if (needy) panel += std::string("   ") + tones[trouble ? Advised::Alarm : Advised::Act] + "n: " + (a.leftRight ? std::string(*needy == 0 ? "left engine" : "right engine") : format("engine %zu", *needy + 1)) + (trouble ? " in trouble" : " is waiting") + "\x1b[0m";
-    const Advised advised = coach(gauges, a.start);
+    Advised advised = coach(gauges, a.start);
+    if (seconds() - flybyMissed < 6.0 && !allRun && advised.tone != Advised::Alarm) advised.text = "Back on the ramp: a fly-by needs all engines running. a: the crew starts them.";
     panel += std::string("\n") + tones[advised.tone] + wrapped(advised.text + (engines > 1 && started && !allRun ? "  n: next engine." : "")) + "\x1b[0m";
     const int dial = std::clamp(Terminal::columns() - 24, 10, 40);
     panel += "\n  LEVER    " + bar(throttle, dial) + format(" %4.0f %%", throttle * 100.0) + (throttle > 0.0 && !started && Terminal::columns() > dial + 32 ? "  1: idle first\n" : "\n");

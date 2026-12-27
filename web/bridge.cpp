@@ -111,22 +111,33 @@ class Json {
 
 // ------------------------------------------------------------------- wording
 
-// The coach talks of keys. Someone with a touch screen has buttons, and the page
-// lights the right one up: "TOO HOT!  f: fuel off" becomes "TOO HOT! Fuel off".
-std::string forFingers(std::string text) {
-  const auto swap = [&](const std::string& from, const std::string& to) {
+std::string capital(std::string text) {
+  text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+  return text;
+}
+
+// The coach talks of keys and of switches by their real names. The page has buttons
+// that say Starter and Fuel, with those names in small print, and lights up the one it
+// means: "TOO HOT!  f: fuel off" becomes "TOO HOT! Fuel off".
+std::string forButtons(const Telemetry& engine, const StartGuide& guide) {
+  const std::string fuel = capital(guide.lamp);
+  if (!engine.automatic) {
+    if (engine.advice == Advice::Rest) return "Press Starter. " + fuel + (fuel.ends_with('s') ? " come" : " comes") + " a little later.";
+    if (engine.advice == Advice::FuelNow) return (engine.phase == Phase::Off ? "Press " + fuel + " first." : "NOW press " + fuel + "!");
+    if (engine.advice == Advice::StarterNow) return "NOW press Starter!";
+    if (engine.advice == Advice::Idle) return "Running.";
+  }
+  std::string text = coach(engine, guide).text;
+  const auto swap = [&text](const std::string& from, const std::string& to) {
     const std::size_t at = text.find(from);
     if (at != std::string::npos) text.replace(at, from.size(), to);
-    return at != std::string::npos;
   };
-  swap(", a finger on f", ", a finger on the button");
-  swap("  f shuts it down.", "");
-  if (swap("  Press space: the", " The")) return text;
-  if (swap("NOW press space: ", "NOW: ") || swap("NOW press f: ", "NOW: ") || swap("Press space: ", "Starter: ") || swap("Press f: ", "")) return text;
+  swap(", a finger on f", ", a finger on " + fuel);
+  swap("  Press space: the starter blows", " Press Starter, it blows");
+  swap("the yellow line", "the yellow mark");  // the lever has a yellow line of its own
   for (const char* key : {"  space: ", "  f: ", "  x: "}) {
     const std::size_t at = text.find(key);
-    if (!swap(key, " ")) continue;
-    text[at + 1] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[at + 1])));
+    if (at != std::string::npos) text = text.substr(0, at + 1) + capital(text.substr(at + std::char_traits<char>::length(key)));
   }
   return text;
 }
@@ -196,7 +207,7 @@ class Cockpit {
   // Controls work on the engines you hear. If those are on their way out, the new
   // ones get what they missed when they come.
   void setLever(double t) {
-    lever_ = clamp01(t);
+    lever_ = clamp01(t), raised_ = false;
     if (!replacing()) scene_->setThrottle(lever_);
   }
   void setSpecial(bool on) {
@@ -207,18 +218,21 @@ class Cockpit {
     muted_.at(stem) = on;
     if (!replacing()) scene_->setStemGain(static_cast<Stem>(stem), on ? 0.0 : 1.0);
   }
-  void select(std::size_t engine) { selected_ = std::min(engine, engines() - 1); }
-  void act(char control, std::size_t engine) {
+  void select(int engine) { selected_ = std::clamp(engine, kTogether, static_cast<int>(engines()) - 1); }
+  // One engine, or kTogether: the same switch moves on every engine that has yet to run,
+  // at the same moment, and on all of them once they all do.
+  void act(char control, int engine) {
+    asks_ = false;
     if (replacing()) return waiting_.push_back({control, engine});
     Scene& s = *scene_;
-    if (engine >= s.engineCount()) return;
-    if (control == 's') s.setStarter(engine, !s.telemetry(engine).starter);
-    if (control == 'f') s.setFuel(engine, !s.telemetry(engine).fuel);
     if (control == 'a') {  // engines someone is starting by hand go to the crew
-      bool nothingLeft = true;
-      for (std::size_t i = 0; i < s.engineCount(); ++i) nothingLeft = nothingLeft && (s.telemetry(i).phase == Phase::Running || s.telemetry(i).automatic);
-      nothingLeft ? s.stop() : s.start();
+      if (crewed()) return setLever(0.0), s.stop();
+      if (selected_ != kTogether) return s.start();  // as real crews do, one after another
+      for (const std::size_t i : reach(kTogether)) s.startOne(i);
+      return;
     }
+    const bool on = !shows(control, engine);
+    for (const std::size_t i : reach(engine)) control == 's' ? s.setStarter(i, on) : s.setFuel(i, on);
   }
 
   // Another aircraft: cold, unless one of these engines is running.
@@ -227,24 +241,37 @@ class Cockpit {
     index_ = std::min(index, all().size() - 1);
     lever_ = view_ == View::Flyby ? all()[index_].flybyThrottle : 0.0;
     special_ = false;
-    selected_ = 0;
+    selected_ = std::min(selected_, 0);
     most_ = kNoLimit;
+    before_ = 0.0, asks_ = false, raised_ = view_ == View::Flyby;
     waiting_.clear();
     change(running ? Engines::Running : Engines::Cold);
   }
 
+  // Nothing flies past on engines that stand still. Asked for that, everything stays as
+  // it is, and state() says so until fly() or something else is chosen.
   void setView(View view) {
-    if (view == view_) return;
-    const Engines engines = replacing() ? *pending_ : (runningEngines() == scene_->engineCount() ? Engines::Running : Engines::AsTheyAre);
+    asks_ = view == View::Flyby && view_ != view && !allRun();
+    if (view == view_ || asks_) return;
+    const Engines engines = allRun() ? Engines::Running : (replacing() ? *pending_ : Engines::AsTheyAre);
+    if (view_ == View::Flyby) lever_ = before_;  // the lever was moved for the pass only
+    raised_ = view == View::Flyby && lever_ < 0.3;
+    if (view == View::Flyby) before_ = lever_;
+    if (raised_) lever_ = all()[index_].flybyThrottle;
     view_ = view;
-    if (view == View::Flyby && lever_ < 0.3) lever_ = all()[index_].flybyThrottle;
-    change(view == View::Flyby ? Engines::Running : engines);
+    change(engines);
+  }
+  void fly() {
+    if (view_ == View::Flyby) return;
+    change(Engines::Running);
+    waiting_.clear();
+    setView(View::Flyby);
   }
 
   // The same aircraft afresh, standing cold or idling.
   void restart(bool running) {
     lever_ = view_ == View::Flyby ? all()[index_].flybyThrottle : 0.0;
-    special_ = false;
+    special_ = asks_ = false;
     waiting_.clear();
     change(running || view_ == View::Flyby ? Engines::Running : Engines::Cold);
   }
@@ -255,7 +282,7 @@ class Cockpit {
   // For a device that cannot keep up: only so many engines, all running as before.
   void setMost(std::size_t engines) {
     most_ = std::max<std::size_t>(1, engines);
-    selected_ = 0;
+    selected_ = std::min(selected_, 0);
     change(anyRun() || view_ == View::Flyby ? Engines::Running : Engines::Cold);
   }
 
@@ -280,7 +307,7 @@ class Cockpit {
     return out_.data();
   }
 
-  const char* state(bool touch);
+  const char* state();
 
   // 25 Hz to 12.5 kHz in steps fine enough to tell the teeth of a buzz-saw apart,
   // which are 40 to 90 Hz from one another. Each 0 to 1, over 72 dB.
@@ -312,6 +339,7 @@ class Cockpit {
 
  private:
   static constexpr std::size_t kHistory = 8192, kNoLimit = 99;
+  static constexpr int kTogether = -1;
   // On the desk (Output::kRatio) a 757 idles 21 dB below full power. From the
   // loudspeaker of a phone that is silence, so here it is brought up by 6 dB.
   static constexpr double kRatio = 2.5;
@@ -327,6 +355,51 @@ class Cockpit {
   // Whether other engines are about to take the place of these.
   bool replacing() const { return pending_ && *pending_ != Engines::AsTheyAre; }
   bool anyRun() const { return replacing() ? *pending_ == Engines::Running : runningEngines() > 0; }
+  bool allRun() const { return replacing() ? *pending_ == Engines::Running : runningEngines() == scene_->engineCount(); }
+
+  // Nothing left for the crew to start.
+  bool crewed() const {
+    for (std::size_t i = 0; i < scene_->engineCount(); ++i)
+      if (const Telemetry t = scene_->telemetry(i); t.phase != Phase::Running && !t.automatic) return false;
+    return true;
+  }
+
+  // The engines a switch works on.
+  std::vector<std::size_t> reach(int engine) const {
+    std::vector<std::size_t> out;
+    for (std::size_t i = 0; i < scene_->engineCount(); ++i)
+      if (engine == kTogether ? scene_->telemetry(i).phase != Phase::Running : static_cast<int>(i) == engine) out.push_back(i);
+    if (out.empty() && engine == kTogether)
+      for (std::size_t i = 0; i < scene_->engineCount(); ++i) out.push_back(i);
+    return out;
+  }
+
+  // Started together, no two engines go quite the same way. The one that speaks for all,
+  // on the dials and through the coach, is one in trouble, or else the one furthest behind.
+  std::size_t speaker(int engine) const {
+    if (engine != kTogether) return std::min(static_cast<std::size_t>(engine), scene_->engineCount() - 1);  // the next aircraft may have more of them
+    static constexpr std::array kOrder = {Advice::Hot, Advice::None, Advice::Rest, Advice::Purge, Advice::Wait, Advice::FuelNow, Advice::StarterNow, Advice::Lighting, Advice::Climbing};
+    const auto progress = [this](std::size_t i) {
+      const Telemetry t = scene_->telemetry(i);
+      if (t.phase == Phase::Running) return kOrder.size() + 1;
+      if (coach(t, aircraft_.start).tone == Advised::Alarm) return std::size_t{0};
+      return static_cast<std::size_t>(std::find(kOrder.begin(), kOrder.end(), t.advice) - kOrder.begin()) + 1;
+    };
+    std::size_t last = 0;
+    for (std::size_t i = 1; i < scene_->engineCount(); ++i)
+      if (progress(i) < progress(last)) last = i;
+    return last;
+  }
+
+  // Whether a switch is on. Where engines differ, it stands as on the one that waits for it,
+  // or else it is on if it is on anywhere.
+  bool shows(char control, int engine) const {
+    const auto on = [&](std::size_t i) { const Telemetry t = scene_->telemetry(i); return control == 's' ? t.starter : t.fuel; };
+    const std::size_t i = speaker(engine);
+    if (engine != kTogether || coach(scene_->telemetry(i), aircraft_.start).key == (control == 's' ? ' ' : 'f')) return on(i);
+    const auto engines = reach(engine);
+    return std::any_of(engines.begin(), engines.end(), on);
+  }
 
   void change(Engines engines) {
     pending_ = engines;
@@ -379,13 +452,16 @@ class Cockpit {
   std::unique_ptr<Scene> scene_;
   std::unique_ptr<Output> output_;
   std::optional<Engines> pending_;
-  std::vector<std::pair<char, std::size_t>> waiting_;
+  std::vector<std::pair<char, int>> waiting_;
   std::vector<double> references_;
 
   std::size_t index_ = 0, built_ = 0;  // the aircraft wanted, and the one you hear
-  std::size_t selected_ = 0, most_ = kNoLimit;
+  int selected_ = kTogether;
+  std::size_t most_ = kNoLimit;
   View view_ = View::Ramp;
-  double lever_ = 0.0;
+  double lever_ = 0.0, before_ = 0.0;  // now, and before the fly-by
+  bool raised_ = false;  // for the fly-by, by nobody's hand
+  bool asks_ = false;    // for a fly-by, with engines that do not run
   bool special_ = false;
   std::array<bool, kStemCount> muted_{};
   double leverThen_ = 0.0;  // these three as they were when the change was asked for
@@ -410,17 +486,17 @@ class Cockpit {
   std::string text_;
 };
 
-const char* Cockpit::state(bool touch) {
+const char* Cockpit::state() {
   const std::size_t count = scene_->engineCount(), running = runningEngines();
-  const std::size_t selected = std::min(selected_, count - 1);  // the next aircraft may have more engines than this one
-  const Telemetry gauges = scene_->telemetry(selected);
+  const std::size_t spoken = speaker(selected_);
+  const Telemetry gauges = scene_->telemetry(spoken);
   const Advised advised = coach(gauges, aircraft_.start);
 
-  // Another engine that wants a hand, and has no other way to say so.
+  // With one engine at a time, another may want a hand and has no other way to say so.
   std::size_t needy = count;
   bool trouble = false;
-  for (std::size_t step = 1; step < count && !trouble; ++step) {  // in the order in which n reaches them
-    const std::size_t i = (selected + step) % count;
+  for (std::size_t step = 1; step < count && !trouble && selected_ != kTogether; ++step) {  // in the order in which n reaches them
+    const std::size_t i = (spoken + step) % count;
     const Telemetry t = scene_->telemetry(i);
     const Advised says = coach(t, aircraft_.start);
     if (says.key == 0 || t.advice == Advice::Rest) continue;
@@ -437,7 +513,7 @@ const char* Cockpit::state(bool touch) {
 
   Json j;
   j.open('{').pair("aircraft", built_).pair("view", viewName(view_)).pair("lever", lever_).pair("special", special_).pair("selected", selected_).pair("seed", static_cast<double>(seed_));
-  j.pair("fitted", all()[built_].mounts.size()).pair("count", count).pair("running", running).pair("distance", distance).pair("along", leaving_ ? along : -along).pair("busy", pending_.has_value());
+  j.pair("fitted", all()[built_].mounts.size()).pair("count", count).pair("running", running).pair("distance", distance).pair("along", leaving_ ? along : -along).pair("busy", pending_.has_value()).pair("raised", raised_).pair("asks", asks_ && !allRun());
   j.key("muted").open('[');
   for (bool m : muted_) j.put(m);
   j.close(']').key("engines").open('[');
@@ -445,13 +521,13 @@ const char* Cockpit::state(bool touch) {
     const Telemetry t = scene_->telemetry(i);
     j.open('{').pair("phase", static_cast<int>(t.phase)).pair("alarm", coach(t, aircraft_.start).tone == Advised::Alarm).close('}');
   }
-  j.close(']').pair("phase", static_cast<int>(gauges.phase)).pair("starter", gauges.starter).pair("fuel", gauges.fuel).pair("crew", gauges.automatic);
+  j.close(']').pair("phase", static_cast<int>(gauges.phase)).pair("starter", shows('s', selected_)).pair("fuel", shows('f', selected_)).pair("crew", gauges.automatic).pair("crewed", crewed());
 
-  std::string say = touch ? forFingers(advised.text) : advised.text;
+  std::string say = forButtons(gauges, aircraft_.start);
   const bool started = gauges.phase == Phase::Running;
   const auto add = [&say](const std::string& more) { say += (say.ends_with('.') || say.ends_with('!') ? " " : ". ") + more; };
-  if (count > 1 && started && running < count) add(touch ? "On to the next engine." : "Press n for the next one.");
-  if (lever_ > 0.0 && !started) add(touch ? "Lever to idle first." : "Lever to idle first: press 1.");
+  if (selected_ != kTogether && started && running < count) add("On to the next engine.");
+  if (lever_ > 0.0 && !started) add("Lever to idle first.");
   j.pair("say", say).pair("tone", static_cast<int>(advised.tone)).pair("key", std::string(advised.key ? 1 : 0, advised.key));
   if (needy < count) j.pair("needy", needy).pair("trouble", trouble).pair("needySays", engineName(aircraft_, needy) + (trouble ? " in trouble" : " is waiting"));
   j.pair("burning", gauges.fuel && (gauges.advice == Advice::Climbing || gauges.advice == Advice::Hot || gauges.advice == Advice::Hung || started));
@@ -477,7 +553,7 @@ std::string describeAll() {
   for (const Aircraft& a : catalog()) {
     const Face& face = faceOf(a);
     j.open('{').pair("id", a.id).pair("name", a.name).pair("engine", a.engine).pair("family", a.family).pair("description", a.description).pair("special", a.special);
-    j.pair("specialDoes", a.hasReheat() ? "Lights near full power" : (a.special.empty() ? "" : "Cuts the sparks while it is on"));
+    j.pair("specialDoes", a.hasReheat() ? "Near full power" : (a.special.empty() ? "" : "Cuts the sparks while it is on"));
     j.pair("mark", face.mark).pair("kind", face.kind).pair("blades", face.blades).pair("vanes", face.vanes).pair("clockwise", face.clockwise);
     j.key("engines").open('[');
     for (std::size_t i = 0; i < a.mounts.size(); ++i) j.put(engineName(a, i));
@@ -518,18 +594,19 @@ WEB(hurry) void hurry() { cockpit().hurry(); }
 WEB(lever) void lever(double t) { cockpit().setLever(t); }
 WEB(special) void special(int on) { cockpit().setSpecial(on != 0); }
 WEB(mute) void mute(int stem, int on) { cockpit().setMute(static_cast<std::size_t>(stem), on != 0); }
-WEB(select_engine) void select_engine(int engine) { cockpit().select(static_cast<std::size_t>(engine)); }
-WEB(starter) void starter(int engine) { cockpit().act('s', static_cast<std::size_t>(engine)); }
-WEB(fuel) void fuel(int engine) { cockpit().act('f', static_cast<std::size_t>(engine)); }
+WEB(select_engine) void select_engine(int engine) { cockpit().select(engine); }  // -1: all of them together
+WEB(starter) void starter(int engine) { cockpit().act('s', engine); }
+WEB(fuel) void fuel(int engine) { cockpit().act('f', engine); }
 WEB(crew) void crew() { cockpit().act('a', 0); }
 WEB(aircraft) void aircraft(int index) { cockpit().setAircraft(static_cast<std::size_t>(index)); }
 WEB(view) void view(int which) { cockpit().setView(aero::viewAt(which)); }
+WEB(fly) void fly() { cockpit().fly(); }
 WEB(restart) void restart(int running) { cockpit().restart(running != 0); }
 WEB(seed) void seed(double number) { cockpit().setSeed(static_cast<std::uint64_t>(number)); }
 WEB(most) void most(int engines) { cockpit().setMost(static_cast<std::size_t>(engines)); }
 
 WEB(building) int building() { return cockpit().aboutToBuild(); }
 WEB(render) const float* render(int frames) { return cockpit().render(static_cast<std::size_t>(frames)); }
-WEB(state) const char* state(int touch) { return cockpit().state(touch != 0); }
+WEB(state) const char* state() { return cockpit().state(); }
 WEB(spectrum) const float* spectrum() { return cockpit().spectrum(); }
 WEB(bands) int bands() { return static_cast<int>(aero::Cockpit::kBands); }

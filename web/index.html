@@ -18,7 +18,7 @@
   <div class="sound">
     <label for="volume">Volume</label>
     <input type="range" id="volume" min="0" max="100" value="70">
-    <button id="stop" disabled>Stop</button>
+    <button id="stop" disabled>Pause</button>
   </div>
 </header>
 
@@ -27,52 +27,52 @@
   <section class="stand" aria-labelledby="name">
     <div class="number" id="number" aria-hidden="true">757</div>
     <canvas id="engine" role="img" aria-label="The engine, seen from the front"></canvas>
-    <div class="who">
-      <h1 id="name">Boeing 757-200</h1>
-      <p id="type"></p>
-    </div>
     <div class="window" id="window">
       <button id="go"><b>Bring it to life</b><span id="promise">Turns the sound on. Headphones help.</span></button>
     </div>
-    <div class="pass" id="pass" hidden><i></i><span></span></div>
-    <nav class="browse" aria-label="Aircraft">
+    <div class="pass" id="pass" aria-hidden="true" hidden><i></i></div>
+    <div class="sign">
+      <p class="state" id="state" hidden><i></i><span></span></p>
       <button id="before" aria-label="Previous aircraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
-      <button id="all">All 25<span> aircraft</span></button>
+      <h1><button id="which" aria-haspopup="dialog">
+        <b id="name">Boeing 757-200</b> <span id="type"></span>
+        <small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 8 8-8"/></svg><span id="count">10 of 25</span></small>
+      </button></h1>
       <button id="after" aria-label="Next aircraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
-    </nav>
+    </div>
   </section>
 
   <section class="lever" aria-label="Power">
     <div class="track" id="track">
-      <div class="line" aria-hidden="true"><span>Idle</span><span>Full power</span></div>
+      <div class="line" aria-hidden="true"><span>Idle</span><span>Slide<i> for power</i></span><span>Full power</span></div>
       <input type="range" id="lever" min="0" max="100" value="0" aria-label="Power lever, idle to full">
-      <div class="grip" id="grip" aria-hidden="true"><output id="power">0</output></div>
+      <div class="grip" id="grip" aria-hidden="true"><output id="power">0 %</output></div>
     </div>
   </section>
 
   <section class="deck" aria-label="Controls">
     <div class="coach" id="coach" data-tone="0">
       <p id="says" role="status">The sound of 25 aircraft engines, worked out while you listen. No recordings.</p>
-      <div class="next" id="next" hidden><p role="status"></p><button></button></div>
+      <button id="suggested" hidden></button>
     </div>
-    <div class="engines" id="engines" role="group" aria-label="Which engine the switches work on"></div>
-    <div class="switches">
+    <div class="switches" id="switches">
+      <button id="crew" aria-keyshortcuts="A"><b>Shut down</b><span></span><kbd aria-hidden="true">a</kbd></button>
+      <button id="special" aria-pressed="false" aria-keyshortcuts="X" hidden><b>Reheat</b><span></span><kbd aria-hidden="true">x</kbd></button>
       <button id="starter" aria-pressed="false" aria-keyshortcuts="Space"><b>Starter</b><span></span><kbd aria-hidden="true">space</kbd></button>
       <button id="fuel" aria-pressed="false" aria-keyshortcuts="F"><b>Fuel</b><span></span><kbd aria-hidden="true">f</kbd></button>
-      <button id="crew" aria-keyshortcuts="A"><b>Crew</b><span>starts them all</span><kbd aria-hidden="true">a</kbd></button>
-      <button id="special" aria-pressed="false" aria-keyshortcuts="X" hidden><b>Reheat</b><span></span><kbd aria-hidden="true">x</kbd></button>
     </div>
-    <ul class="dials" id="dials"></ul>
+    <div class="crowd" id="crowd" hidden>
+      <button id="single" role="switch" aria-checked="false" aria-keyshortcuts="N"><i></i>Engines one at a time</button>
+      <div class="engines" id="engines" role="group" aria-label="Which engine the switches work on" hidden></div>
+    </div>
   </section>
 
-  <section class="place band">
+  <section class="place">
     <h2>Where you listen from</h2>
-    <div class="views" id="views" role="group" aria-label="Where you listen from">
-      <button data-view="0" aria-pressed="true"></button>
-      <button data-view="2" aria-pressed="false"></button>
-      <button data-view="1" aria-pressed="false"></button>
-    </div>
+    <div class="views" id="views" role="group" aria-label="Where you listen from"></div>
   </section>
+
+  <ul class="dials" id="dials" aria-label="Dials"></ul>
 </div>
 
 <section class="apart band">
@@ -99,11 +99,6 @@
     <dl id="facts"></dl>
     <p class="serial"><span id="serial">No two engines leave the factory quite alike. This is number 1.</span> <button id="another">Roll out number 2</button></p>
   </div>
-</section>
-
-<section class="apron band" id="apron">
-  <h2>All 25 aircraft</h2>
-  <div id="families"></div>
 </section>
 
 <section class="made band">
@@ -136,10 +131,25 @@
   <p>Aerophone is not connected to any manufacturer of aircraft or engines, nor endorsed by one. Their names only say what is being imitated.</p>
 </footer>
 
+<dialog id="list" aria-labelledby="choice">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="choice">25 aircraft</h2>
+      <button id="close" aria-label="Close the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+    </div>
+    <div class="scroll"><div class="families" id="families"></div></div>
+  </div>
+</dialog>
+
 <noscript><p class="trouble">This page is a machine, and it needs JavaScript to run.</p></noscript>
 <script>/* data */</script>
 <script>/* worker.js */</script>
 <script>/* worklet.js */</script>
+<script>/* render.js */</script>
+<script>/* models-fans.js */</script>
+<script>/* models-jets.js */</script>
+<script>/* models-props.js */</script>
+<script>/* models-radials.js */</script>
 <script>/* picture.js */</script>
 <script>/* page.js */</script>
 </body>

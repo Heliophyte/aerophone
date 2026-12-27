@@ -7,7 +7,9 @@
 // starts and stops.
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <map>
+#include <numeric>
 #include <set>
 
 #include "check.hpp"
@@ -425,8 +427,8 @@ Gauge dialOf(const Telemetry& t, const std::string& label) {
 }
 
 // What a start sounds like, after recordings of a CFM56, a GE90 and a JetRanger:
-// a starter blows or whirs and does not play a note, a good light-off burns
-// steadily, and once the fuel is off the fan is the last to stop.
+// a starter blows or whirs and does not play a note, a good light-off swells
+// without a bang and burns steadily, and once the fuel is off the fan is the last to stop.
 void testStartSounds(const Aircraft& aircraft, const Aspect& side) {
   const StartMark& mark = startMarks.at(aircraft.id);
   // Air hisses. Electric starters and the small starter turbines do whine.
@@ -436,16 +438,25 @@ void testStartSounds(const Aircraft& aircraft, const Aspect& side) {
     auto engine = aircraft.makeEngine(seed);
     engine->start();
     std::vector<double> cranking, burning;
-    double lit = 0.0;
+    std::vector<double> catching;  // mean squares by blocks, from the fuel on
+    double lit = 0.0, loudest = 0.0, settled = 0.0;
     for (double t = 0.0; t < 2.0 * aircraft.startSeconds && lit < 8.0; t += kBlock * kDt) {
       engine->process(block, side);
       const Telemetry now = engine->telemetry();
       if (dialOf(now, mark.thermometer).value > 60.0) lit += kBlock * kDt;
       const bool onlyTurning = !now.fuel && dialOf(now, mark.dial).value > 0.7 * mark.fuelOn;
+      constexpr std::ptrdiff_t kMoment = 38;  // 50 ms
+      double power = 0.0;
       for (const StemFrame& f : block) {
         const double x = f[Stem::Exhaust] + f[Stem::Inlet] + f[Stem::Mechanical];
         if (onlyTurning) cranking.push_back(x);
         if (lit > 1.0) burning.push_back(x);
+        power += x * x / kBlock;
+      }
+      if (now.fuel) catching.push_back(power);
+      if (std::ssize(catching) >= kMoment && lit < 4.0) {
+        const double moment = std::accumulate(catching.end() - kMoment, catching.end(), 0.0) / kMoment;
+        (lit < 2.0 ? loudest : settled) = std::max(lit < 2.0 ? loudest : settled, moment);
       }
     }
     const Spectrum starter = analyze(cranking, 8192);
@@ -456,6 +467,8 @@ void testStartSounds(const Aircraft& aircraft, const Aspect& side) {
     const std::string label = ", seed " + std::to_string(seed);
     check(share < (whines ? 0.35 : 0.06), "the starter does not play a single note" + label);
     check(pops < 4.5, "a good light-off burns steadily" + label);  // 3 is steady noise
+    // The roar just after light-off wavers by 3 dB on its own. The bang this is here to catch was up to 13.
+    check(loudest < 2.5 * settled, "a good light-off does not bang: " + std::to_string(10.0 * std::log10(loudest / settled)) + " dB above what follows" + label);
   }
   for (const int blocks : {150, 375}) {  // 0.2 and 0.5 s
     auto engine = aircraft.makeEngine(1);

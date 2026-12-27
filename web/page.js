@@ -8,23 +8,26 @@ const make = (tag, props = {}, ...children) => {
   return e;
 };
 const say = (e, text) => { if (e.textContent !== text) e.textContent = text; };
-const saying = (e, text) => say(e, text.replace(/ (\S{1,8})$/, '\u00a0$1'));  // leaves no word alone on the last line
+const saying = (e, text) => say(e, text.replace(/ (\S{1,8})$/, '\u00a0$1').replace(/ %/g, '\u00a0%'));  // leaves no word alone on the last line
 // Type numbers and units stay in one piece: neither "Tu-95" nor "Mk IX" is a place for a line to end.
 const words = (e, text) => e.replaceChildren(...text.replace(/ (\S{1,3})$/, '\u00a0$1').split(' ').flatMap(word => [...word.match(/[^/]+\/?/g).map(part => make('span', {}, part)), ' ']));
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 const capital = s => s[0].toUpperCase() + s.slice(1);
 const onSwitch = s => capital(s.replace(/^the /, '').replace(/ (\S{1,2})$/, '\u00a0$1'));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const noKeys = matchMedia('(any-hover: none)');  // nobody with a keyboard, as far as one can tell
 
 const Phase = { off: 0, starting: 1, running: 2, stopping: 3 };
 const views = ['ramp', 'flyby', 'cockpit'];  // the order of the enum
+const together = -1;                         // in place of the number of an engine: all of them
+// The aircraft by family, in the order in which the list has them and the arrows go through them.
+const families = [...new Set(fleet.map(a => a.family))].map(family => [family, fleet.flatMap((a, i) => a.family === family ? [i] : [])]);
+const tour = families.flatMap(([, members]) => members);
 const fromHash = () => fleet.findIndex(a => '#' + a.id === location.hash.toLowerCase());
 
 let index = Math.max(0, fromHash());
 if (fromHash() < 0) index = fleet.findIndex(a => a.id === 'b757');
 let state = null;       // what the engines last said
-let view = 0, selected = 0, seed = 1;
+let view = 0, selected = together, seed = 1;
 let mode = 'fresh';     // fresh, playing or stopped
 let shown = -1;         // the aircraft on the page, which may be a frame behind
 const picture = new Picture($('engine'));
@@ -102,7 +105,6 @@ async function startEngines() {
     sound.apart = false;
     post = onThisThread();
   }
-  send('touch', noKeys.matches);
   send('load', { code: engineCode(), references, aircraft: index });
   for (const early of line) post(...early);
   await loaded;
@@ -266,7 +268,7 @@ function running(context) {
 }
 
 // Silence, with everything as it stands: the engines wait where they were.
-function halt(reason = 'Paused.') {
+function halt(reason = 'Paused. The engines wait just as they were.') {
   if (!sound.wanted) return;
   sound.wanted = false;
   setMode('stopped', reason);
@@ -337,49 +339,52 @@ function broken(error) {
 function setMode(now, reason) {
   mode = now, noticed = '';
   document.body.dataset.mode = mode;
-  picture.quiet = mode === 'fresh';
-  $('stop').disabled = mode !== 'playing';
+  picture.quiet = mode === 'fresh', picture.paused = mode === 'stopped';
+  $('stop').disabled = mode === 'fresh';
+  say($('stop'), mode === 'stopped' ? 'Go on' : 'Pause');
   if (mode === 'stopped') {
     say($('go').firstChild, 'Go on listening');
     say($('promise'), 'Turns the sound back on.');
-    $('coach').dataset.tone = 0;
-    say($('says'), reason);
-    next('');
+    talk(reason);
   }
   wake();
 }
 
 // ------------------------------------------------------------------ what you see
 
+const label = (b, name, text) => (say(b.children[0], name), b.children[0].classList.toggle('long', name.length > 7), say(b.children[1], text));
+const them = n => n === 2 ? 'both engines' : `all ${n} engines`;
 function show() {
-  const a = fleet[shown = index];
+  const a = fleet[shown = index], several = a.engines.length > 1;
+  const [motor, ...about] = a.engine.split(', ');
   document.title = `${a.name}, Aerophone`;
-  words($('name'), a.name);
-  words($('type'), a.engine);
+  words($('name'), a.name), $('name').classList.toggle('long', a.name.length > 20);
+  words($('type'), several ? `${a.engines.length}\u00a0×\u00a0${motor}` : motor);
+  say($('count'), `${tour.indexOf(index) + 1} of ${fleet.length}`);
   say($('number'), a.mark);
   $('number').style.setProperty('--length', a.mark.length);
-  $('engine').setAttribute('aria-label', `The engine of the ${a.name}, seen from the front`);
-  say($('starter').children[1], onSwitch(a.starter));
-  say($('fuel').firstChild, capital(a.lamp));
-  say($('fuel').children[1], onSwitch(a.fuel));
+  $('engine').setAttribute('aria-label', `${several ? 'An' : 'The'} engine of the ${a.name}, seen from the front`);
+  label($('starter'), 'Starter', onSwitch(a.starter));
+  label($('fuel'), capital(a.lamp), onSwitch(a.fuel));
+  const steps = a.fuelFirst ? ['fuel', 'starter'] : ['starter', 'fuel'];
+  steps.forEach((id, i) => { $(id).firstElementChild.dataset.step = i + 1; });
+  if ($('switches').lastElementChild.id !== steps[1]) $('switches').append(...steps.map($));
   $('special').hidden = !a.special;
-  if (a.special) say($('special').firstChild, capital(a.special)), say($('special').children[1], a.specialDoes);
-  $('engines').hidden = a.engines.length < 2;
+  if (a.special) label($('special'), capital(a.special), a.specialDoes);
+  $('crowd').hidden = !several;
   $('engines').dataset.count = a.engines.length;
-  $('engines').style.setProperty('--across', a.engines.length === 4 ? '' : a.engines.length);
+  $('engines').style.setProperty('--across', a.engines.length);
   $('engines').replaceChildren(...a.engines.map((name, i) => {
     const b = make('button', {}, make('i'), name);
     b.onclick = () => select(i);
     return b;
   }));
 
-  const [ramp, cockpit, flyby] = $('views').children;
-  const place = (b, name, text) => b.replaceChildren(make('b', { textContent: name }), make('span', { textContent: text }));
-  place(ramp, 'On the ramp', `${a.rampDistance} m away, ${a.rampBearing}° off the nose`);
-  place(cockpit, 'In the cockpit', 'At the controls, insulation and all');
-  place(flyby, 'Under a fly-by', `${a.height} m up, ${Math.round(3.6 * a.speed)} km/h`);
+  const [ramp, cockpit] = $('views').children;
+  label(ramp, 'On the ramp', `${a.rampDistance} m away`);
+  label(cockpit, 'In the cockpit', 'At the controls');
+  offer(a, true, false);
 
-  const [motor, ...about] = a.engine.split(', ');
   words($('engineName'), motor);
   say($('about'), capital(about.join(', ')));
   say($('description'), a.description);
@@ -389,7 +394,8 @@ function show() {
   $('facts').replaceChildren(...a.facts.map(([label, value]) => make('div', {}, make('dt', { textContent: label }), make('dd', { textContent: value.replace(/(\d) (?=\d{3}\b|m\b|rpm|Hz)/g, '$1\u00a0') }))));
   document.querySelectorAll('#families button').forEach(b => Number(b.dataset.index) === index ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   $('dials').replaceChildren();
-  if (mode === 'playing') say($('says'), 'One moment, it is rolling out.'), $('coach').dataset.tone = 0, next('');
+  $('state').hidden = true, word = '', trail = 0;
+  if (mode === 'playing') talk('One moment, it is rolling out.');
   layOut();
 }
 
@@ -399,8 +405,8 @@ function layOut() {
   if (!stand.width) return;
   picture.show(fleet[index], {
     width: stand.width, height: stand.height,
-    x: room.left - stand.left + room.width / 2, y: room.top - stand.top + room.height / 2,
-    unit: Math.min(room.width, room.height) / 2 / 1.3,
+    x: room.left - stand.left + room.width / 2, y: room.top - stand.top + room.height / 2 - 5,
+    unit: Math.min(room.width, room.height - 10) / 2 / 1.3,
   });
   drawSpectrum();
   wake();
@@ -411,26 +417,29 @@ new MutationObserver(layOut).observe(document.documentElement, { attributes: tru
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layOut);
 if (document.fonts) document.fonts.ready.then(layOut);
 
-let last = 0, drawing = 0, heavy = 0;
+let last = 0, drawing = 0;
 function wake() {
   if (!drawing) last = performance.now(), drawing = requestAnimationFrame(frame);
 }
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.1);
   last = now;
-  heavy = dt > 0.045 ? heavy + dt : Math.max(0, heavy - dt);
-  if (heavy > 2 && picture.finest > 1) picture.finest = 1, heavy = 0, layOut();  // no help from a graphics chip, it seems
+
   const still = mode !== 'playing';
   const moving = picture.frame(still ? 0 : dt, calm.matches);
   drawing = moving && !still ? requestAnimationFrame(frame) : 0;
 }
 
-let bands = new Float32Array(217), dragging = false, applied = 0, reheat = false;
+let bands = new Float32Array(217), dragging = false, reheat = false;
+let before = null;
 function apply(s, { bands: heard, load, obeyed }) {
   if (s.aircraft !== index) return;  // the last words of the one before
-  state = s;
+  const a = fleet[index];
+  if (before && before.view !== s.view) arrived(before, s);
+  if (s.asks && !(state && state.asks)) offered = performance.now();
+  before = state = s;
   if (heard) bands = heard;
-  picture.state = { ...s, fuelWord: fleet[index].lamp };
+  picture.state = { ...s, fuelWord: a.lamp };
   if (obeyed === asked) {  // or it would undo what was just pressed
     selected = s.selected, view = views.indexOf(s.view), reheat = s.special;
     if (!dragging) setGrip(s.lever);
@@ -438,14 +447,15 @@ function apply(s, { bands: heard, load, obeyed }) {
   document.body.dataset.view = s.view;
   document.body.dataset.load = (load || 0).toFixed(3);
 
-  const button = (id, on, key) => {
-    $(id).setAttribute('aria-pressed', on);
-    $(id).dataset.now = mode === 'playing' && s.key === key && s.tone ? s.tone : 0;
-  };
-  button('starter', s.starter, ' '), button('fuel', s.fuel, 'f'), button('special', s.special, 'x');
-  const allGoing = s.running === s.count;
-  say($('crew').children[1], s.crew ? 'has it in hand' : `${allGoing ? 'shuts' : 'starts'} ${s.count === 1 ? 'it' : 'them all'}${allGoing ? ' down' : ''}`);
+  for (const [id, on] of [['starter', s.starter], ['fuel', s.fuel], ['special', s.special]]) $(id).setAttribute('aria-pressed', on);
+  const all = s.count > 1, runs = s.running === s.count;
+  if (runs) label($('crew'), 'Shut down', all ? capital(them(s.count)) : '');
+  else if (s.crewed) label($('crew'), 'Call it off', 'The crew is at it');
+  else label($('crew'), 'Start it for me', !all ? '' : s.running ? 'The rest of them' : s.selected < 0 ? `${capital(them(s.count))} at once` : 'One engine after another');
 
+  $('crowd').hidden = !all;
+  $('single').setAttribute('aria-checked', s.selected >= 0);
+  $('engines').hidden = s.selected < 0;
   [...$('engines').children].forEach((b, i) => {
     const e = s.engines[i];
     b.disabled = !e;
@@ -453,27 +463,67 @@ function apply(s, { bands: heard, load, obeyed }) {
     b.dataset.phase = e ? (e.alarm ? 'alarm' : e.phase) : 0;
   });
   [...$('views').children].forEach(b => b.setAttribute('aria-pressed', views[b.dataset.view] === s.view));
-  $('pass').hidden = s.view !== 'flyby';
-  if (s.view === 'flyby') {
-    $('pass').firstChild.style.left = `${50 + 48 * s.along}%`;
-    say($('pass').lastChild, `${Math.round(s.distance / 10) * 10} m away`);
-  }
+  offer(a, runs, s.asks);
+  $('pass').hidden = s.view !== 'flyby' || s.busy;
+  if (s.view === 'flyby') $('pass').firstChild.style.left = `${50 + 48 * s.along}%`;
 
-  if (mode === 'playing') {
-    $('coach').dataset.tone = s.busy ? 0 : s.tone;
-    saying($('says'), s.needySays ? `${s.say.replace(/[^.!]$/, '$&.')} ${s.needySays}.` : s.say);
-  }
-  if (load) say($('cost'), `Your device spends about ${Math.max(1, Math.round(100 * load))} % of one processor core on ${s.count === 1 ? 'this engine' : `these ${s.count} engines`}.`);
-  dials(s.gauges);
-  lead(s);
+  if (load) say($('cost'), `Your device spends about ${Math.max(1, Math.round(100 * load))} % of one processor core on ${all ? `these ${s.count} engines` : 'this engine'}.`);
+  dials(s.gauges, a);
+  standing(s);
+  if (mode === 'playing' && (!s.busy || noticed)) speak(s, a);
   drawSpectrum();
   wake();
 }
 
-function dials(gauges) {
+// The button for the fly-by says beforehand what it needs, and asks before it starts anything.
+function offer(a, runs, asks) {
+  const button = $('views').lastElementChild, one = a.engines.length === 1, it = one ? 'it' : 'them';
+  button.toggleAttribute('data-asks', asks);
+  if (asks) label(button, `Start ${it} and fly past`, `A fly-by needs ${one ? 'a running engine' : 'running engines'}`);
+  else label(button, 'Under a fly\u2060-\u2060by', runs ? `${a.height} m up, ${Math.round(3.6 * a.speed)}\u00a0km/h` : `Start\u00a0${it} first`);
+}
+
+// What the engine is up to, in a word or two on the sign below it. A word has to be
+// true for a moment before it gets there.
+let word = '', wordSince = 0, trail = 0, trailed = 0, changing = false;
+function standing(s) {
+  if (s.busy) return void (changing = true);  // the new place is not built yet, and the old one is no longer true
+  const now = performance.now(), phases = s.engines.map(e => e.phase), mixed = s.selected < 0 && phases.some(p => p !== phases[0]);
+  const moved = changing;
+  if (moved || !trail) trail = s.turns;  // other engines, or the same ones all at once at another speed
+  trail += (s.turns - trail) * (1 - Math.exp((trailed - now) / 500)), trailed = now, changing = false;
+  const pace = s.turns / (trail || 1) - 1;
+  const alarm = s.tone === 2 && s.phase !== Phase.running;
+  let is = ['Stopped', 'Starting', 'Running', 'Running down'][s.phase];
+  if (alarm) is = 'In trouble';
+  else if (s.view === 'flyby' && s.running) is = Math.abs(s.distance) < 100 ? 'Overhead' : `${10 * Math.round(s.distance / 10)} m away`;
+  else if (mixed && s.running) is = `${s.running} of ${s.count} running`;
+  else if (s.phase === Phase.running) is = pace > 0.04 ? 'Speeding up' : pace < -0.04 ? 'Slowing down' : s.lever > 0.94 ? 'Full power' : s.lever < 0.05 ? 'Idling' : 'Running';
+  if (is !== word) word = is, wordSince = now;
+  const e = $('state');
+  if (now - wordSince > (/^(Idling|Running|Full power)$/.test(is) ? 700 : 250) || e.hidden || moved || s.view === 'flyby') say(e.lastChild, is), e.dataset.phase = alarm ? 'alarm' : s.phase;
+  e.hidden = false;
+}
+
+// The same dials the crew has, with a plain word for each.
+function plain(label, a) {
+  const heat = /^(EGT|FTIT|ITT|TIT)$/.test(label);
+  if (heat) return ['Heat', label];
+  if (label === 'MAP') return ['Boost', ''];
+  if (label === 'RPM') return ['Speed', label];
+  if (/^N[123G]$/.test(label)) {
+    const shafts = a.facts.some(([name]) => name.startsWith('N3')) ? { N1: 'Fan', N2: 'Middle', N3: 'Core' } : a.kind === 'rotor' ? { N1: 'Core' } : { N1: /turbofan/.test(a.engine) ? 'Fan' : 'Front', N2: 'Core', NG: 'Core' };
+    return [shafts[label], label];
+  }
+  return [capital(label.toLowerCase()), ''];
+}
+function dials(gauges, a) {
   const list = $('dials');
   if (list.children.length !== gauges.length)
-    list.replaceChildren(...gauges.map(g => make('li', {}, make('span', { textContent: g.label === 'MAP' ? 'Boost' : g.label.length < 5 && g.label !== 'PIPE' && g.label !== 'PEAK' && g.label !== 'FUEL' && g.label !== 'PROP' ? g.label : capital(g.label.toLowerCase()) }), make('div', {}, make('i'), make('u')), make('b'))));
+    list.replaceChildren(...gauges.map(g => {
+      const [name, code] = plain(g.label, a);
+      return make('li', {}, make('span', {}, name, ' ', make('small', { textContent: code })), make('div', {}, make('i'), make('u')), make('b'));
+    }));
   gauges.forEach((g, i) => {
     const [, bar, value] = list.children[i].children, [fill, mark] = bar.children;
     fill.style.transform = `scaleX(${g.fraction.toFixed(4)})`;
@@ -485,48 +535,64 @@ function dials(gauges) {
   });
 }
 
-// ------------------------------------------------- one thing at a time, for a newcomer
+// ------------------------------------------------- one voice, and one thing at a time
 
-let pushed = 0, byHand = false, noticed = '';
+let pushed = 0, burnt = 0, there = 0, pushing = 0, byHand = false, noticed = '';
 const chain = { b757: ['spitfire', 'Now a Spitfire', 'a Merlin: fuel as it fires'], spitfire: ['f104', 'Now a Starfighter', 'a J79: fuel at a tenth of full speed'] };
-function notice(text) {
+function notice(text, seconds = 12) {
   noticed = text;
-  setTimeout(() => { if (noticed === text) noticed = ''; }, 12000);
+  setTimeout(() => { if (noticed === text) noticed = ''; }, 1000 * seconds);
 }
-function next(text, button, action) {
-  const box = $('next');
-  box.hidden = !text;
-  // While there is nothing to do, the coach leaves the floor to the guide.
-  $('coach').toggleAttribute('data-led', Boolean(text) && !state.tone && !state.needySays && state.phase !== Phase.starting);
-  if (!text) return;
-  saying(box.firstChild, text);
-  box.lastChild.hidden = !button;
-  if (button) say(box.lastChild, button), box.lastChild.onclick = e => (action(), hand(e, 'starter'));
+// `now`: the control to press or to move next. It lights up.
+function talk(text, { tone = 0, now = '', button = '', action } = {}) {
+  $('coach').dataset.tone = tone;
+  saying($('says'), text);
+  for (const id of ['track', 'crew', 'special', 'starter', 'fuel']) $(id).dataset.now = id === now ? Math.max(1, tone) : 0;
+  const suggested = $('suggested');
+  suggested.hidden = !button;
+  if (button) say(suggested, button), suggested.onclick = e => (action(), hand(e, 'starter'));
 }
-function lead(s) {
-  const a = fleet[index], stopping = s.engines.some(e => e.phase === Phase.stopping);
-  const now = performance.now(), since = Math.min(0.2, (now - applied) / 1000);
-  applied = now;
-  if (s.lever > 0.75 && s.running && mode === 'playing') pushed += since;
+function speak(s, a) {
+  const now = performance.now(), since = Math.min(0.2, (now - pushing) / 1000);
+  pushing = now;
+  if (s.lever > 0.75 && s.running) pushed += since, burnt += s.special ? since : 0, there += word === 'Speeding up' ? 0 : since;
   if (s.phase === Phase.starting && !s.crew) byHand = true;
-  if (noticed) return next(noticed);
-  if (mode !== 'playing' || s.busy) return next('');
-  if (s.view === 'flyby') return next(s.along < 0 ? `Here it comes, at ${Math.round(3.6 * a.speed)}\u00a0km/h. The note drops as it passes.` : 'There it goes. It will be back.', 'Back to the ramp', () => look(0));
-  if (byHand && s.phase === Phase.running && chain[a.id] && s.lever < 0.05) {
+  const tip = s.tone < 2 && guide(s, a);
+  if (tip) talk(...tip);
+  else talk(s.needySays ? `${s.say.replace(/[^.!]$/, '$&.')} ${s.needySays}.` : s.say, { tone: s.tone, now: { ' ': 'starter', f: 'fuel', x: 'special' }[s.key] });
+}
+// Where the coach has nothing to teach, the page says what there is to do and to hear.
+function guide(s, a) {
+  const it = s.count > 1 ? 'them' : 'it', kmh = `${Math.round(3.6 * a.speed)}\u00a0km/h`;
+  const back = { button: 'Back to the ramp', action: () => look(0) };
+  if (noticed) return [noticed];
+  if (s.asks) return [`A fly-by needs ${s.count > 1 ? 'running engines' : 'a running engine'}. Press “Start ${it} and fly past”, or stay here.`];
+  if (s.view === 'flyby') {
+    if (!s.running) return ['It glides past with nothing but the wind in the blades.', back];
+    return [s.along < 0 ? `Here it comes, at ${kmh}. The note drops as it passes.` : 'There it goes. It will be back.', back];
+  }
+  if (s.phase === Phase.stopping && !s.running) return ['Listen to it run down, or get on with it.', { button: 'Skip to a cold engine', action: () => send('restart', 0) }];
+  if (s.running < s.count) return null;
+  if (byHand && s.lever < 0.05) {
+    if (!chain[a.id]) return ['That start was yours. Now stand under it.', { button: 'Hear a fly-by', action: () => look(1) }];
     const [id, button, text] = chain[a.id];
-    return next(`That start was yours. ${s.running < s.count ? 'Next one, or' : 'Now'} ${text}.`, button, () => choose(fleet.findIndex(f => f.id === id), true));
+    return [`That start was yours. Now ${text}.`, { button, action: () => choose(fleet.findIndex(f => f.id === id), true) }];
   }
-  if (byHand && s.phase === Phase.running && !chain[a.id] && s.lever < 0.05) return next('That start was yours. Now stand under it.', 'Hear a fly-by', () => look(1));
   // Jets idle some 15 dB below full power. Whoever turns the volume up now regrets it later.
-  if (s.running === s.count && pushed === 0) return next(`${a.kind === 'pulse' ? '' : 'Idle is quiet. Leave the volume alone, and '}slide the power lever to full.`.replace(/^s/, 'S'));
-  const buzzes = a.id === 'b757' && s.lever > 0.75;
-  if (s.running && buzzes && s.turns < 60) return next('Wait for it. The whine is about to turn into a growl.');
-  if (s.running && buzzes && pushed < 14) return next(`There it is, the buzz: about ${5 * Math.round(s.turns / 5)} growls a second.`);
-  if (s.running && pushed > 4 && !byHand) {
-    return next(`Now shut ${s.count > 1 ? 'them down, and start one' : 'it down, and start it'} by hand.`, 'Shut down', () => { setLever(0), send('crew'); });
-  }
-  if (stopping && !s.running) return next('Listen to it run down, or get on with it.', 'Skip to a cold engine', () => send('restart', 0));
-  next('');
+  if (!pushed) return [a.kind === 'pulse' ? 'Slide the power lever to full.' : 'Idle is quiet. Leave the volume alone, and slide the power lever to full.', { now: 'track' }];
+  const buzzes = a.id === 'b757' && s.lever > 0.75, burns = a.special && a.special !== 'blip switch';
+  if (buzzes && s.turns < 60) return ['Wait for it. The whine is about to turn into a growl.'];
+  if (buzzes && pushed < 14) return [`There it is, the buzz: about ${5 * Math.round(s.turns / 5)} growls a second.`];
+  if (s.lever > 0.75 && !s.special && (word === 'Speeding up' || pushed < 1)) return ['Listen to it build up.'];
+  if (burns && burnt < 5 && pushed > 3) return s.lever < 0.94 ? [`The ${a.special} lights at full power only.`, { now: 'track' }] : s.special ? [`That is the ${a.special}: raw fuel, burning in the jet pipe.`] : [`Now light the ${a.special}.`, { now: 'special' }];
+  if (there > 4 && !byHand) return [`Now shut ${it} down, and start ${it} yourself.`, { now: 'crew' }];
+  return ['All yours. Try the lever, or listen from somewhere else.'];
+}
+// The lever goes up for a fly-by and comes back afterwards. Whoever sees it move learns why.
+function arrived(from, to) {
+  const percent = Math.round(100 * to.lever);
+  if (to.raised) notice(`${from.running ? 'The' : to.count > 1 ? 'They are running, and the' : 'It is running, and the'} lever went up to ${percent} %. Nobody flies past at idle.`, 7);
+  else if (from.view === 'flyby' && from.lever !== to.lever) notice(`Back from the fly-by, and the lever is back ${percent < 5 ? 'at idle' : `at ${percent} %`}.`, 5);
 }
 
 // ------------------------------------------------------------------------ spectrum
@@ -571,7 +637,7 @@ function setGrip(t) {
   lever.value = 100 * t;
   lever.setAttribute('aria-valuetext', `${Math.round(100 * t)} percent`);
   $('track').style.setProperty('--at', t);
-  say($('power'), `${Math.round(100 * t)}`);
+  say($('power'), `${Math.round(100 * t)} %`);
 }
 function setLever(t) {
   t = clamp(t, 0, 1);
@@ -601,7 +667,7 @@ $('lever').addEventListener('input', () => setLever(leverNow()));
 
 function choose(i, cold = false) {
   index = (i + fleet.length) % fleet.length;
-  state = null, selected = 0, reheat = false, pushed = 0, byHand = false, noticed = '';
+  state = null, selected = Math.min(selected, 0), reheat = false, pushed = burnt = there = 0, byHand = false, noticed = '';
   order(index, cold);
   soon();
   clearTimeout(naming);  // browsers have a limit to how often an address may change
@@ -610,8 +676,14 @@ function choose(i, cold = false) {
 }
 let naming = 0;
 addEventListener('hashchange', () => { if (fromHash() >= 0 && fromHash() !== index) choose(fromHash()); });
+const around = step => choose(tour[(tour.indexOf(index) + step + tour.length) % tour.length]);
 function select(i) { selected = i, send('select_engine', i); }
-function look(which) { view = which, send('view', which); if (mode !== 'playing') go(); }
+let offered = 0;  // when the page asked whether to start the engines for a fly-by
+function look(which) {
+  view = which;
+  which === 1 && state && state.asks ? send('fly') : send('view', which);
+  if (mode !== 'playing') go();
+}
 
 const starter = playing(() => send('starter', selected));
 const fuel = playing(() => send('fuel', selected));
@@ -632,14 +704,20 @@ function mute(k) {
 // Whoever presses these with a key finds the focus where the next move is.
 const hand = (e, id) => { if (!e.detail) $(id).focus({ preventScroll: true }); };
 $('go').onclick = e => (go(), hand(e, 'lever'));
-$('stop').onclick = e => (halt(), hand(e, 'go'));
+const pause = () => mode === 'playing' ? halt() : go();
+$('stop').onclick = pause;
 $('starter').onclick = starter, $('fuel').onclick = fuel, $('crew').onclick = crew, $('special').onclick = special;
-$('before').onclick = () => choose(index - 1), $('after').onclick = () => choose(index + 1);
-$('all').onclick = e => {
-  $('apron').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
-  if (!e.detail) document.querySelector('#families [aria-current]').focus({ preventScroll: true });
-};
-[...$('views').children].forEach(b => b.onclick = () => look(Number(b.dataset.view)));
+$('before').onclick = () => around(-1), $('after').onclick = () => around(1);
+$('single').onclick = () => select(selected < 0 ? 0 : together);
+$('views').append(...[0, 2, 1].map(which => {
+  const b = make('button', {}, make('b'), make('span'));
+  b.dataset.view = which;
+  return b;
+}));
+[...$('views').children].forEach(b => b.onclick = () => {
+  if (b.hasAttribute('data-asks') && performance.now() - offered < 600) return;  // the other half of a double click is no answer
+  look(Number(b.dataset.view));
+});
 $('another').onclick = () => {
   send('seed', ++seed);
   say($('serial'), `No two engines leave the factory quite alike. This is number ${seed}.`);
@@ -652,24 +730,41 @@ $('stems').append(...['Propeller', 'Exhaust', 'Inlet', 'Jet', 'Mechanical'].map(
   return b;
 }));
 // A button that was clicked lets go of the keyboard, so that space stays the starter.
-document.addEventListener('click', e => { if (e.detail > 0 && e.target.closest('button')) document.activeElement.blur(); });
+document.addEventListener('click', e => { if (e.detail > 0 && !list.open && e.target.closest('button')) document.activeElement.blur(); });
 
-for (const family of new Set(fleet.map(a => a.family))) {
-  const members = fleet.flatMap((a, i) => a.family === family ? [i] : []);
-  $('families').append(make('div', {}, make('h3', { textContent: family }), make('ul', {}, ...members.map(i => {
+const list = $('list');
+let byPointer = false;
+for (const [family, members] of families) {
+  $('families').append(make('section', {}, make('h3', { textContent: family }), make('ul', {}, ...members.map(i => {
     const b = make('button', {}, make('b', { textContent: fleet[i].mark }), make('span', { textContent: fleet[i].name }));
     b.dataset.index = i;
-    b.onclick = () => (choose(i), scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }));
+    b.onclick = () => (list.close(), choose(i));
     return make('li', {}, b);
   }))));
 }
+$('which').onclick = e => {
+  byPointer = e.detail > 0;
+  list.showModal();
+  const here = $('families').querySelector('[aria-current]');
+  here.scrollIntoView({ block: 'center' }), here.focus({ preventScroll: true });
+};
+$('close').onclick = () => list.close();
+list.onclick = e => { if (e.target === list) list.close(); };  // beside the sheet, that is
+list.onclose = () => { if (byPointer) document.activeElement.blur(); };
+function walk(key) {
+  const all = [...$('families').querySelectorAll('button')], at = all.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: Math.max(0, at - 1), Home: 0, End: all.length - 1 }[key];
+  if (all[to]) all[to].focus();
+  return to !== undefined;
+}
 
 // The keys of the native cockpit.
-$('keys').append(...[['space', 'starter'], ['f', 'fuel; also shuts a running engine down'], ['a', 'crew starts all engines, or stops them'], ['n', 'next engine'], ['up, down', 'power lever'], ['1 to 9, 0', 'idle to nearly full, full'], ['left, right', 'another aircraft'], ['v', 'listen from somewhere else'], ['x', 'reheat, or the blip switch'], ['p e i j m', 'propeller, exhaust, inlet, jet, mechanical'], ['q', 'stop the sound']]
+$('keys').append(...[['space', 'starter'], ['f', 'fuel; also shuts a running engine down'], ['a', 'the crew starts all engines, or stops them'], ['n', 'engines one at a time, and on to the next'], ['up, down', 'power lever'], ['1 to 9, 0', 'idle to nearly full, full'], ['left, right', 'another aircraft'], ['v', 'listen from somewhere else'], ['enter', 'yes, when a fly-by needs the engines started'], ['x', 'reheat, or the blip switch'], ['p e i j m', 'propeller, exhaust, inlet, jet, mechanical'], ['q', 'pause, and go on']]
   .map(([key, what]) => make('div', {}, make('dt', { textContent: key }), make('dd', { textContent: what }))));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const at = e.target, key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (list.open) return void (walk(key) && e.preventDefault());
   if (at.id === 'volume' && /^Arrow|Home|End|Page/.test(key)) return;
   if (at.tagName === 'BUTTON' && (key === ' ' || key === 'Enter')) return;
   const lever = at.id === 'lever';
@@ -679,15 +774,16 @@ addEventListener('keydown', e => {
   else if (key === 'ArrowDown' || key === 's' || (lever && key === 'ArrowLeft')) setLever(leverNow() - 0.04);
   else if (/^[0-9]$/.test(key)) setLever(key === '0' ? 1 : (key - 1) / 9);
   else if (key === ' ') once(starter);
-  else if (key === 'Enter' && mode !== 'playing') once(go);
+  else if (key === 'Enter') once(() => mode !== 'playing' ? go() : state && state.asks && look(1));
   else if (key === 'f') once(fuel);
   else if (key === 'a') once(crew);
-  else if (key === 'n') once(() => select((selected + 1) % (state ? state.count : 1)));
+  else if (key === 'n') once(() => { const n = state ? state.count : fleet[index].engines.length; if (n > 1) select((selected + 1) % n); });
   else if (key === 'x') once(special);
-  else if (key === 'v') once(() => look([2, 0, 1][view]));
-  else if (key === 'ArrowRight') choose(index + 1);
-  else if (key === 'ArrowLeft') choose(index - 1);
-  else if (key === 'q' || key === 'Escape') once(() => halt());
+  else if (key === 'v') once(() => look(view === 2 && state && state.asks ? 0 : [2, 0, 1][view]));
+  else if (key === 'ArrowRight') around(1);
+  else if (key === 'ArrowLeft') around(-1);
+  else if (key === 'q') once(pause);
+  else if (key === 'Escape') once(() => halt());
   else if (stemKey >= 0) once(() => mute(stemKey));
   else return;
   e.preventDefault();

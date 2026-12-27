@@ -9,7 +9,7 @@ function engineHost(tell) {
   let player = null;     // where full blocks go
   let empty = [];
   let blocks = 0, most = 0, frames = 0, rate = 48000;
-  let flowing = false, touch = 0;
+  let flowing = false;
   let spent = 0, played = 0, load = 0;  // seconds of work, seconds of sound, their ratio
   let behind = 0, told = false;         // seconds the engines have fallen behind in all, and whether the page knows
   let untold = 0, obeyed = 0;
@@ -21,7 +21,7 @@ function engineHost(tell) {
 
   function report() {
     const at = engine.spectrum();
-    tell({ state: text(engine.state(touch)), load, blocks, obeyed, bands: new Float32Array(engine.memory.buffer, at, engine.bands()).slice() });
+    tell({ state: text(engine.state()), load, blocks, obeyed, bands: new Float32Array(engine.memory.buffer, at, engine.bands()).slice() });
     untold = 0;
   }
 
@@ -98,7 +98,6 @@ function engineHost(tell) {
       empty = Array.from({ length: blocks }, () => new ArrayBuffer(8 * frames));
     },
     flow(on) { flowing = on, startOver(), pump(); },
-    touch(on) { touch = on ? 1 : 0; },
   };
 
   async function obey([name, value]) {
