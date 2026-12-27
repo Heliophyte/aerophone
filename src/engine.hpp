@@ -60,6 +60,8 @@ enum class Advice {
   NoLight,    // it should have lit by now
   Climbing,   // burning and speeding up
   Hot,        // too hot: a real engine is being damaged
+  Coasting,   // too hot, and still too fast for the starter to go back in
+  StarterOut, // burning, but the starter let go before it could carry itself
   Hung,       // burning, but no longer speeding up
   Purge,      // fuel off again; the starter blows out heat and unburnt fuel
   Flooded,    // more fuel than air: nothing will fire

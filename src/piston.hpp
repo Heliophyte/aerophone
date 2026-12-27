@@ -67,6 +67,7 @@ struct PistonSpec {
   double intakeCloses = 600;
 
   double ratedPower = 134e3;  // W
+  double probeAtPower = 0.82;  // of the absolute gas temperature, what an EGT probe reads at full power
   double maxManifold = 0.98;  // bar absolute the induction system can deliver
   double intakeTuning = 0.0;  // fraction that tuned intake runners add at the valve, rated speed
   std::vector<LeverPoint> schedule;

@@ -18,6 +18,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const Phase = { off: 0, starting: 1, running: 2, stopping: 3 };
 const views = ['ramp', 'flyby', 'cockpit'];  // the order of the enum
+const stems = ['Propeller', 'Exhaust', 'Inlet', 'Jet', 'Mechanical'];
 const together = -1;                         // in place of the number of an engine: all of them
 // The aircraft by family, in the order in which the list has them and the arrows go through them.
 const families = [...new Set(fleet.map(a => a.family))].map(family => [family, fleet.flatMap((a, i) => a.family === family ? [i] : [])]);
@@ -385,7 +386,7 @@ function show() {
 
   const [ramp, cockpit] = $('views').children;
   label(ramp, 'On the ramp', `${a.rampDistance} m away`);
-  label(cockpit, 'In the cockpit', 'At the controls');
+  label(cockpit, 'In the cockpit', a.kind === 'pulse' ? 'Fi 103R, the piloted V-1' : 'At the controls');
   offer(a, true, false);
 
   words($('engineName'), motor);
@@ -393,7 +394,8 @@ function show() {
   say($('description'), a.description);
   say($('note'), a.note.replace(/(\d) C\b/g, '$1\u00a0°C'));
   const silent = { flat: [3], radial: [3], vee: [3], rotary: [3], fan: [0], jet: [0], pulse: [0] }[a.kind] || [];
-  [...$('stems').children].forEach((b, k) => b.hidden = silent.includes(k));  // a jet has no propeller to switch off
+  const parts = { ...stems, 0: a.kind === 'rotor' ? 'Rotors' : stems[0], 1: /^(fan|jet)$/.test(a.kind) ? 'Tailpipe' : stems[1] };
+  [...$('stems').children].forEach((b, k) => (say(b.firstChild, parts[k]), b.hidden = silent.includes(k)));  // a jet has no propeller to switch off
   $('facts').replaceChildren(...a.facts.map(([label, value]) => make('div', {}, make('dt', { textContent: label }), make('dd', { textContent: value.replace(/(\d) (?=\d{3}\b|m\b|rpm|Hz)/g, '$1\u00a0') }))));
   document.querySelectorAll('#families button').forEach(b => Number(b.dataset.index) === index ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   $('dials').replaceChildren();
@@ -511,8 +513,9 @@ function standing(s) {
 // The same dials the crew has, with a plain word for each.
 function plain(label, a) {
   const heat = /^(EGT|FTIT|ITT|TIT)$/.test(label);
-  if (heat) return ['Heat', label];
-  if (label === 'MAP') return ['Boost', ''];
+  if (heat) return ['Gas temp', label];
+  if (label === 'MAP') return ['Intake', label];
+  if (label === 'REHEAT' && a.special === 'afterburner') return ['Burner', ''];
   if (label === 'RPM') return ['Speed', label];
   if (/^N[123G]$/.test(label)) {
     const shafts = a.facts.some(([name]) => name.startsWith('N3')) ? { N1: 'Fan', N2: 'Middle', N3: 'Core' } : a.kind === 'rotor' ? { N1: 'Core' } : { N1: /turbofan/.test(a.engine) ? 'Fan' : 'Front', N2: 'Core', NG: 'Core' };
@@ -571,7 +574,7 @@ function guide(s, a) {
   if (noticed) return [noticed];
   if (s.asks) return [`A fly-by needs ${s.count > 1 ? 'running engines' : 'a running engine'}. Press “Start ${it} and fly past”, or stay here.`];
   if (s.view === 'flyby') {
-    if (!s.running) return ['It glides past with nothing but the wind in the blades.', back];
+    if (!s.running) return ['It goes past without power.', back];
     return [s.along < 0 ? `Here it comes, at ${kmh}. The note drops as it passes.` : 'There it goes. It will be back.', back];
   }
   if (s.phase === Phase.stopping && !s.running) return ['Listen to it run down, or get on with it.', { button: 'Skip to a cold engine', action: () => send('restart', 0) }];
@@ -596,12 +599,13 @@ function arrived(from, to) {
   // On a phone the button for it lies a screen below the sky.
   if (to.view === 'flyby' && $('engine').getBoundingClientRect().bottom < innerHeight / 2) scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
   const percent = Math.round(100 * to.lever);
-  if (to.raised) notice(`${from.running ? 'The' : to.count > 1 ? 'They are running, and the' : 'It is running, and the'} lever went up to ${percent} %. Nobody flies past at idle.`, 7);
+  if (to.raised) notice(`${from.running ? 'The' : to.count > 1 ? 'They are running, and the' : 'It is running, and the'} lever went up to ${percent} %. At idle there is little to hear.`, 7);
   else if (from.view === 'flyby' && from.lever !== to.lever) notice(`Back from the fly-by, and the lever is back ${percent < 5 ? 'at idle' : `at ${percent} %`}.`, 5);
 }
 
 // ------------------------------------------------------------------------ spectrum
 
+const rowOf = a => a.kind === 'fan' || /turbofan/.test(a.engine) ? 'fan blades' : a.kind === 'jet' ? 'first-stage blades (est.)' : a.kind === 'rotor' ? 'rotor blades' : 'propeller blades';
 function drawSpectrum() {
   const canvas = $('spectrum'), sharp = Math.min(2, devicePixelRatio || 1);
   const w = Math.round(canvas.clientWidth * sharp), h = Math.round(canvas.clientHeight * sharp);
@@ -624,7 +628,7 @@ function drawSpectrum() {
   if (a.kind === 'pulse') marks.push([turns, 'the pulse']);
   else {
     marks.push([turns, a.blades ? 'one turn' : '']);
-    marks.push([turns * a.blades, a.kind === 'fan' || a.kind === 'jet' ? `${a.blades} fan blades` : `${a.blades} propeller blades`.replace('propeller', a.kind === 'rotor' ? 'rotor' : 'propeller')]);
+    marks.push([turns * a.blades, `${a.blades} ${rowOf(a)}`]);
   }
   const heard = marks.filter(([hz]) => hz > 25 && hz < 12000);
   c.fillStyle = line;
@@ -728,7 +732,7 @@ $('another').onclick = () => {
   say($('serial'), `No two engines leave the factory quite alike. This is number ${seed}.`);
   say($('another'), `Roll out number ${seed + 1}`);
 };
-$('stems').append(...['Propeller', 'Exhaust', 'Inlet', 'Jet', 'Mechanical'].map((name, k) => {
+$('stems').append(...stems.map((name, k) => {
   const b = make('button', { ariaKeyShortcuts: 'PEIJM'[k] }, name, make('kbd', { textContent: 'peijm'[k], ariaHidden: true }));
   b.setAttribute('aria-pressed', true);
   b.onclick = () => mute(k);

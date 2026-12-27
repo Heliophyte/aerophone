@@ -25,6 +25,8 @@ struct StartGuide {
   bool fuelFirst = false; // the fuel control moves before the starter
   std::string why = {};   // why to wait, and for which mark
   std::string lamp = "fuel";  // what the second control switches, where that is not fuel
+  bool cylinders = false;     // it fires, where a turbine burns
+  bool wideOpen = false;      // flooded, the real one is cleared with the throttle wide open
 };
 
 struct Aircraft {

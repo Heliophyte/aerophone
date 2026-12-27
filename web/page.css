@@ -167,7 +167,7 @@ body:not([data-mode="playing"]) .state { display: none; }
 .views [data-asks] span { color: #191b1a; }
 
 .dials { padding-bottom: 24px; display: grid; gap: 9px; }
-.dials li { display: grid; grid-template-columns: 82px minmax(0, 1fr) 86px; align-items: center; gap: 12px; font-size: 15px; }
+.dials li { display: grid; grid-template-columns: 102px minmax(0, 1fr) 86px; align-items: center; gap: 12px; font-size: 15px; }
 .dials small { font-size: 13px; color: var(--faint); }
 .dials div { position: relative; height: 16px; background: #4a4f4c; }
 .dials i { position: absolute; inset: 0; background: #f6f5ef; transform: scaleX(0); transform-origin: 0 0; }

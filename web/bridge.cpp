@@ -45,8 +45,8 @@ constexpr Face kFaces[] = {
     {"b737", "737", "fan", 24, 0, false},           {"b757", "757", "fan", 22, 0, true},
     {"b777", "777", "fan", 22, 0, false},           {"b777x", "779", "fan", 16, 0, false},
     {"a380", "380", "fan", 24, 0, true},            {"a350", "350", "fan", 22, 0, true},
-    {"b747", "747", "fan", 38, 0, false},           {"b787", "788", "fan", 18, 0, false},
-    {"b727", "727", "jet", 27, 19, false},          {"concorde", "SST", "jet", 31, 5, false},
+    {"b747", "747", "fan", 38, 0, false},           {"b787", "788", "fan", 18, 0, true},
+    {"b727", "727", "jet", 27, 19, false},          {"concorde", "SST", "jet", 31, 5, true},
     {"f104", "104", "jet", 21, 20, false},          {"f16", "F16", "jet", 32, 20, false},
     {"pc12", "PC12", "turboprop", 4, 0, false},     {"c130", "C130", "turboprop", 4, 0, false},
     {"tu95", "TU95", "contra", 4, 0, false},        {"huey", "UH1", "rotor", 2, 0, false},
@@ -378,7 +378,7 @@ class Cockpit {
   // on the dials and through the coach, is one in trouble, or else the one furthest behind.
   std::size_t speaker(int engine) const {
     if (engine != kTogether) return std::min(static_cast<std::size_t>(engine), scene_->engineCount() - 1);  // the next aircraft may have more of them
-    static constexpr std::array kOrder = {Advice::Hot, Advice::None, Advice::Rest, Advice::Purge, Advice::Wait, Advice::FuelNow, Advice::StarterNow, Advice::Lighting, Advice::Climbing};
+    static constexpr std::array kOrder = {Advice::Hot, Advice::Coasting, Advice::None, Advice::Rest, Advice::Purge, Advice::Wait, Advice::FuelNow, Advice::StarterNow, Advice::Lighting, Advice::Climbing};
     const auto progress = [this](std::size_t i) {
       const Telemetry t = scene_->telemetry(i);
       if (t.phase == Phase::Running) return kOrder.size() + 1;
@@ -527,10 +527,10 @@ const char* Cockpit::state() {
   const bool started = gauges.phase == Phase::Running;
   const auto add = [&say](const std::string& more) { say += (say.ends_with('.') || say.ends_with('!') ? " " : ". ") + more; };
   if (selected_ != kTogether && started && running < count) add("On to the next engine.");
-  if (lever_ > 0.0 && !started) add("Lever to idle first.");
+  if (lever_ > 0.0 && !started && gauges.advice != Advice::Flooded) add("Lever to idle first.");
   j.pair("say", say).pair("tone", static_cast<int>(advised.tone)).pair("key", std::string(advised.key ? 1 : 0, advised.key));
   if (needy < count) j.pair("needy", needy).pair("trouble", trouble).pair("needySays", engineName(aircraft_, needy) + (trouble ? " in trouble" : " is waiting"));
-  j.pair("burning", gauges.fuel && (gauges.advice == Advice::Climbing || gauges.advice == Advice::Hot || gauges.advice == Advice::Hung || started));
+  j.pair("burning", gauges.fuel && (gauges.advice == Advice::Climbing || gauges.advice == Advice::Hot || gauges.advice == Advice::Hung || gauges.advice == Advice::StarterOut || started));
 
   double turns = 0.0;  // of what the page draws, per second
   j.key("gauges").open('[');

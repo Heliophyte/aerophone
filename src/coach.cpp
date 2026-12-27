@@ -7,8 +7,8 @@ Advised watchCrew(const Telemetry& engine, const StartGuide& guide) {
   switch (engine.advice) {
     case Advice::Wait: return {std::string("The crew has it. ") + (engine.starter ? "Starter in, waiting for " : "Waiting for ") + guide.waitFor + "."};
     case Advice::FuelNow: return {"The crew has it. Fast enough for fuel, but it motors a while longer."};
-    case Advice::Lighting: return {"The crew has it. Fuel on, waiting for a flame."};
-    case Advice::Climbing: return {"The crew has it. It burns, and climbs to idle."};
+    case Advice::Lighting: return {guide.cylinders ? "The crew has it. Waiting for it to fire." : "The crew has it. Fuel on, waiting for a flame."};
+    case Advice::Climbing: return {std::string("The crew has it. It ") + (guide.cylinders ? "fires" : "burns") + ", and climbs to idle."};
     case Advice::Purge: return {"The crew has it. Blowing out heat and old fuel first."};
     case Advice::Rest: return {"The crew has it. This engine's turn is coming."};
     case Advice::NoSparks: return {"The crew is stuck: the blip switch cuts the sparks.  x: let it go.", Advised::Alarm, 'x'};
@@ -28,17 +28,23 @@ Advised coach(const Telemetry& engine, const StartGuide& guide) {
     case Advice::Wait: return {"Wait for " + guide.waitFor + guide.why + "."};
     case Advice::FuelNow: return press("NOW press", 'f', guide.fuel);
     case Advice::StarterNow: return press("NOW press", ' ', guide.starter);
-    case Advice::Lighting: return {engine.early ? "That was early. Waiting for a flame, in too little air." : "It is on. Waiting for a flame."};
+    case Advice::Lighting:
+      if (guide.cylinders) return {"It is on. Waiting for it to fire."};
+      return {engine.early ? "That was early. Waiting for a flame, in too little air." : "It is on. Waiting for a flame."};
     case Advice::NoLight: return alarm('f', "No light.  f: fuel off, and let the starter blow it dry.");
-    case Advice::Climbing: return {starter ? "It burns. Leave the starter in, it still needs the help." : "It burns, the starter is out. It climbs to idle by itself."};
+    case Advice::Climbing:
+      if (guide.cylinders) return {starter ? "It fires. The other cylinders join in one by one." : "It fires, and climbs to idle by itself."};
+      return {starter ? "It burns. Leave the starter in, it still needs the help." : "It burns, the starter is out. It climbs to idle by itself."};
     case Advice::Hot:
       if (fuel) return alarm('f', std::string(engine.early ? "TOO HOT: fuel too soon, too little air.  f: fuel off" : "TOO HOT!  f: fuel off") + (starter ? ", starter stays in." : "."));
       return press("Still hot.  Press", ' ', "the starter blows cool air through it");
+    case Advice::Coasting: return {"Still hot. Let it slow down; then the starter can blow it cool."};
+    case Advice::StarterOut: return alarm('f', "The starter went out too soon.  f: fuel off, then start afresh.");
     case Advice::Hung: return alarm('f', std::string("HUNG: ") + (engine.early ? "the fuel came too soon." : "too slow to carry itself.") + "  f: fuel off, then start afresh.");
     case Advice::Purge: return {engine.early ? "The fuel came too soon. Blowing out heat and fuel; then try again." : "Blowing out heat and unburnt fuel. Wait before you try again."};
     case Advice::Flooded:
       if (fuel) return alarm('f', "FLOODED: too much fuel, too soon.  f: fuel off.");
-      if (starter) return alarm(0, "Flooded. Keep cranking with the fuel off until it clears.");
+      if (starter) return alarm(0, std::string("Flooded. Turn it until it clears.") + (guide.wideOpen ? " The real one wants full throttle." : ""));
       return alarm(' ', "Flooded.  space: crank with the fuel off until it clears.");
     case Advice::Starved:
       if (starter) return alarm(' ', "It has burnt its prime.  space: let go of the starter.");

@@ -43,11 +43,11 @@ PistonSpec rotax912() {
   s.bore = 0.084, s.stroke = 0.061, s.compression = 10.8;
   s.runnerDiameter = 0.029;
   s.exhaustOpens = 115, s.exhaustCloses = 375;
-  s.ratedPower = 73.5e3, s.intakeTuning = 0.12;
+  s.ratedPower = 73.5e3, s.intakeTuning = 0.12, s.probeAtPower = 0.91;
   s.schedule = {{0.0, 1600, 1.0}, {1.0, 5800, 1.0}}, s.staticLoad = 1.15;
   s.inertia = 0.11, s.roughness = 0.10;
   s.propRatio = 21.0 / 51.0;
-  s.propeller = {.blades = 3, .diameter = 1.73, .chord = 0.11, .thickness = 0.11, .mismatch = 0.01};
+  s.propeller = {.blades = 3, .diameter = 1.70, .chord = 0.11, .thickness = 0.11, .mismatch = 0.01};
   s.reductionTeeth = 21;
   s.fuelMoment = FuelMoment::Anytime, s.sparkRpm = 220, s.crankingRpm = 320;
   s.mechanicalLevel = 0.7;
@@ -115,9 +115,9 @@ PistonSpec doubleWasp() {
   s.schedule = {{0.0, 750, 0.5}, {0.4, 1800, 0.6}, {0.7, 2300, 0.75}, {1.0, 2700, 1.0}};
   s.inertia = 16.0, s.roughness = 0.25;
   s.propRatio = 0.5;
-  s.propeller = {.blades = 3, .diameter = 3.988, .chord = 0.36, .thickness = 0.07, .mismatch = 0.012};
+  s.propeller = {.blades = 3, .diameter = inch(160), .chord = 0.36, .thickness = 0.07, .mismatch = 0.012};
   s.starter = StarterKind::Cartridge, s.crankingRpm = 90, s.catchSeconds = 0.8, s.standingFlow = 0.6;
-  s.superchargerRatio = 7.6, s.superchargerVanes = 16, s.superchargerLevel = 0.9, s.superchargerDrive = 0.13;
+  s.superchargerRatio = 7.6, s.superchargerVanes = 16, s.superchargerLevel = 0.9, s.superchargerDrive = 0.18;
   s.reductionTeeth = 36;
   s.afterfire = 0.18, s.afterburn = 25.0;
   return s;
@@ -195,7 +195,7 @@ TurbineSpec cfm56() {
              {Low, 134, 115, Rearward, 0.006}, {Low, 150, 109, Rearward, 0.006},  // low-pressure turbine
              {High, 38, 107}, {High, 1, 90, AllRound}, {High, 2, 86, AllRound}};
   s.jets = {{0.70, 450, 820}, {1.20, 300, 330}}, s.underWing = true;
-  s.core = {.airflow = 56, .inletTemperature = 780, .exitTemperature = 1650, .pressureRatio = 28, .turbineDrop = 900, .muffling = 5};
+  s.core = {.airflow = 58, .inletTemperature = 780, .exitTemperature = 1650, .pressureRatio = 28, .turbineDrop = 900, .muffling = 5};
   s.start = {.fuelOn = 0.25, .motoring = 0.29, .fuelOnSeconds = 18, .idleSeconds = 34, .cutout = 0.56, .limit = 725, .peak = 540, .idle = 410, .full = 850};
   s.starterAirDb = 101, s.startGrowlDb = 104;
   s.rundownSeconds = 13;
@@ -269,7 +269,7 @@ TurbineSpec trentXwb() {
   s.start = {.fuelOn = 0.25, .motoring = 0.29, .fuelOnSeconds = 23, .idleSeconds = 36, .cutout = 0.50, .limit = 700, .peak = 500, .idle = 400, .full = 820};
   s.starterAirDb = 102, s.startGrowlDb = 115;
   s.rundownSeconds = 20;
-  s.keepOutFrom = 0.715, s.keepOutTo = 0.797;  // fan flutter; certified ground limitation
+  s.keepOutFrom = 0.67, s.keepOutTo = 0.797;  // fan flutter; certified ground limitation
   s.inletHissDb = 118;
   return s;
 }
@@ -358,7 +358,7 @@ TurbineSpec j79() {
   s.core = {.airflow = 77, .inletTemperature = 650, .exitTemperature = 1250, .pressureRatio = 13.5, .turbineDrop = 400};
   s.shockNoise = 0.8;
   s.howl = 1.0;
-  s.start = {.fuelOn = 0.10, .motoring = 0.18, .fuelOnSeconds = 11, .lightSeconds = 4, .idleSeconds = 36, .cutout = 0.40, .limit = 800, .peak = 520, .idle = 300, .full = 655};
+  s.start = {.fuelOn = 0.10, .motoring = 0.18, .fuelOnSeconds = 11, .lightSeconds = 4, .idleSeconds = 36, .cutout = 0.40, .limit = 800, .peak = 520, .idle = 300, .full = 590};
   s.auxiliaryDb = 108;
   s.tailpipe = 5.0;
   s.rundownSeconds = 9;
@@ -404,7 +404,7 @@ TurbineSpec olympus() {
 TurbineSpec pt6() {
   TurbineSpec s;
   s.lowRpm = 37500, s.highRpm = 37500;  // both columns follow the gas generator
-  s.line = {{0.0, 0.58, 0.58, 0.07, 0.62}, {0.30, 0.76, 0.76, 0.30, 1.0}, {0.65, 0.90, 0.90, 0.62, 1.0}, {1.0, 1.00, 1.00, 1.0, 1.0}};
+  s.line = {{0.0, 0.65, 0.65, 0.07, 0.62}, {0.30, 0.76, 0.76, 0.30, 1.0}, {0.65, 0.90, 0.90, 0.62, 1.0}, {1.0, 1.00, 1.00, 1.0, 1.0}};
   s.spoolSeconds = 3.5;
   // 12 dB less than a bare compressor: it sits at the back of the engine, and its
   // whine has to turn round and come forward through the intake duct.
@@ -424,7 +424,7 @@ TurbineSpec pt6() {
 TurbineSpec t56() {
   TurbineSpec s;
   s.lowRpm = 13820, s.highRpm = 13820;
-  // Constant speed above ground idle: the lever moves the blades, not the note.
+  // Constant speed above low-speed ground idle: the lever moves the blades, not the note.
   s.line = {{0.0, 0.72, 0.72, 0.06, 0.72}, {0.12, 1.0, 1.0, 0.10, 1.0}, {0.60, 1.0, 1.0, 0.55, 1.0}, {1.0, 1.0, 1.0, 1.0, 1.0}};
   s.spoolSeconds = 5.0;
   s.fixedShaft = true;
@@ -433,7 +433,7 @@ TurbineSpec t56() {
   s.jets = {{0.45, 280, 800}};
   s.core = {.airflow = 14.7, .inletTemperature = 610, .exitTemperature = 1350, .pressureRatio = 9.5, .turbineDrop = 560, .large = false};
   s.inletHissDb = 107;
-  s.shaftPower = hp(4300), s.shaftRpm = 1020;
+  s.shaftPower = hp(4300), s.shaftRpm = 1020;  // what the aircraft allows; the engine is rated at 4591
   s.propeller = PropellerSpec{.blades = 4, .diameter = 4.115, .chord = 0.45, .thickness = 0.06, .mismatch = 0.010};
   s.start = {.fuelOn = 0.16, .motoring = 0.24, .fuelOnSeconds = 7, .lightSeconds = 2, .idleSeconds = 36, .cutout = 0.60, .gauge = "TIT", .limit = 850, .peak = 790, .idle = 580, .full = 1050};
   s.starterAirDb = 100;
@@ -492,15 +492,16 @@ auto turbine(Make make) {
   return [make](std::uint64_t seed) -> std::unique_ptr<Engine> { return makeTurbineEngine(make(), seed); };
 }
 
-// Where the engine has to fire first, the moment lasts a second or two.
-StartGuide pistonGuide(const char* starter, const char* fuel, const char* waitFor, const char* note, bool fuelFirst = false, const char* lamp = "fuel") { return {starter, fuel, waitFor, note, {}, fuelFirst, fuelFirst ? "" : ", a finger on f", lamp}; }
+// Where the engine has to fire first, the moment lasts a second or two. A rotary has no
+// throttle to open wide when it is flooded.
+StartGuide pistonGuide(const char* starter, const char* fuel, const char* waitFor, const char* note, bool fuelFirst = false, const char* lamp = "fuel", bool wideOpen = true) { return {starter, fuel, waitFor, note, {}, fuelFirst, fuelFirst ? "" : ", a finger on f", lamp, true, wideOpen}; }
 
 // The figures in the note are the ones the engine runs on.
 StartGuide turbineGuide(const TurbineSpec& s, const char* starter, const char* fuel, const char* inReality, bool earlyHurts = true) {
   const StartSpec& start = s.start;
   const std::string dial = coreDial(s);
   char note[320];
-  std::snprintf(note, sizeof note, "When %s%s reaches %.0f %%, move %s. %s (gas temperature) should rise within seconds and stay below %.0f C, the red line. The starter cuts out at %.0f %%.",
+  std::snprintf(note, sizeof note, "When %s%s reaches %.0f %%, move %s. %s (gas temperature) should rise within seconds and stay below %.0f C, the start limit. The starter cuts out at %.0f %%.",
                 dial.c_str(), dial == "RPM" ? "" : " (core speed)", 100.0 * start.fuelOn, fuel, start.gauge, start.limit, 100.0 * start.cutout);
   char waitFor[32];
   std::snprintf(waitFor, sizeof waitFor, "%.0f %% %s", 100.0 * start.fuelOn, coreDial(s));
@@ -516,7 +517,7 @@ std::vector<Aircraft> buildCatalog() {
                   .mounts = {{0, 0, 1.2}},
                   .flybySpeed = 60, .flybyHeight = 60, .flybyOffset = 20, .flybyThrottle = 0.9, .rampDistance = 8, .rampBearing = 60,
                   .sourceSize = 1.9, .cockpit = {-1.8, 0.3, 1.7}, .cockpitIsolationDb = 16, .startSeconds = 5,
-                  .facts = {{"Firing order", "1-3-2-4"}, {"Propeller", "2 blades, 1.93 m, direct drive"}, {"Take-off", "2700 rpm (about 2300-2400 static)"}},
+                  .facts = {{"Firing order", "1-3-2-4"}, {"Propeller", "2 blades, 1.93 m, direct drive"}, {"Maximum", "2700 rpm (2300 to 2400 standing still)"}},
                   .start = pistonGuide("ignition key to START", "the red MIXTURE knob to RICH", "the first cylinders to fire",
                                        "It is primed already. Crank with the mixture at cut-off; the moment it fires, push the knob to RICH. Sooner floods it, later starves it."),
                   .makeEngine = piston(lycomingIO360)});
@@ -527,8 +528,8 @@ std::vector<Aircraft> buildCatalog() {
                   .mounts = {{0, 0, 1.2}},
                   .flybySpeed = 50, .flybyHeight = 50, .flybyOffset = 20, .flybyThrottle = 0.85, .rampDistance = 8, .rampBearing = 60,
                   .sourceSize = 1.7, .cockpit = {-1.5, 0.3, 1.6}, .cockpitIsolationDb = 15, .startSeconds = 4,
-                  .facts = {{"Firing order", "1-4-2-3"}, {"Propeller", "3 blades, 1.73 m, geared 2.43:1"}, {"Take-off", "5800 rpm"}},
-                  .start = pistonGuide("START button", "both IGNITION switches", "",
+                  .facts = {{"Firing order", "1-4-2-3"}, {"Propeller", "3 blades, 1.70 m, geared 2.43:1"}, {"Take-off", "5800 rpm"}},
+                  .start = pistonGuide("the key to START", "both IGNITION switches", "",
                                        "No mixture lever here, and no primer: choke and carburettors see to the fuel. Ignition on, then crank. Below 220 rpm there is no spark.", true, "ignition"),
                   .makeEngine = piston(rotax912)});
 
@@ -540,7 +541,7 @@ std::vector<Aircraft> buildCatalog() {
                   .sourceSize = 2, .cockpit = {-2.0, 0.3, 1.7}, .cockpitIsolationDb = 18, .startSeconds = 5,
                   .facts = {{"Firing order", "1-6-3-2-5-4"}, {"Propeller", "3 blades, 1.98 m, direct drive"}, {"Take-off", "2700 rpm"}},
                   .start = pistonGuide("ignition key to START", "FUEL PUMP to PRIME", "two seconds of priming",
-                                       "The mixture is rich from the start. Prime for about two seconds, then crank. Much longer floods it.", true),
+                                       "The mixture is rich from the start. Prime for about two seconds, then crank. Much longer floods it. On the real one the pump goes to BOOST before the start.", true),
                   .makeEngine = piston(continentalIO550)});
 
   list.push_back({.id = "beaver", .name = "de Havilland Canada DHC-2 Beaver", .engine = "Pratt & Whitney R-985 Wasp Junior, 9-cylinder radial, 450 hp",
@@ -551,16 +552,16 @@ std::vector<Aircraft> buildCatalog() {
                   .sourceSize = 2.6, .cockpit = {-2.2, 0.4, 2.4}, .cockpitIsolationDb = 15, .startSeconds = 7,
                   .facts = {{"Firing order", "1-3-5-7-9-2-4-6-8"}, {"Propeller", "2 blades, 2.59 m, direct drive"}, {"Take-off", "2300 rpm"}},
                   .start = pistonGuide("STARTER switch", "the MAGNETO switch to BOTH", "four blades to pass",
-                                       "Fuel goes in with the hand primer before you begin. Crank, count four blades, then the magnetos. Sooner and it can kick back.", false, "magnetos"),
+                                       "Fuel goes in with the hand primer first. Crank four blades to see that no oil locks a lower cylinder, then the magnetos. Sooner and it can kick back.", false, "magnetos"),
                   .makeEngine = piston(waspJunior)});
 
-  list.push_back({.id = "corsair", .name = "Vought F4U-1D Corsair", .engine = "Pratt & Whitney R-2800 Double Wasp, 18-cylinder radial, 2000 hp",
+  list.push_back({.id = "corsair", .name = "Vought F4U-1 Corsair", .engine = "Pratt & Whitney R-2800 Double Wasp, 18-cylinder radial, 2000 hp",
                   .family = "Radial",
                   .description = "A big slow propeller locked to the crank makes one enormous low note, with six unevenly firing stacks growling on top.",
                   .mounts = {{0, 0, 2.3}},
                   .flybySpeed = 140, .flybyHeight = 40, .flybyOffset = 30, .flybyThrottle = 0.9, .rampDistance = 12, .rampBearing = 55,
                   .sourceSize = 4, .cockpit = {-3.8, 0, 3.0}, .cockpitIsolationDb = 16, .startSeconds = 4,
-                  .facts = {{"Firing order", "1-12-5-16-9-2-13-6-17-10-3-14-7-18-11-4-15-8"}, {"Propeller", "3 blades, 3.99 m, geared 2:1"}, {"Take-off", "2700 rpm"}},
+                  .facts = {{"Firing order", "1-12-5-16-9-2-13-6-17-10-3-14-7-18-11-4-15-8"}, {"Propeller", "3 blades, 4.06 m, geared 2:1"}, {"Take-off", "2700 rpm"}},
                   .start = pistonGuide("STARTER switch: fires a cartridge", "the MIXTURE lever to AUTO RICH", "it to fire on the prime",
                                        "One cartridge gives one short kick. It fires on the prime: mixture to AUTO RICH that instant, or it dies again."),
                   .makeEngine = piston(doubleWasp)});
@@ -571,7 +572,7 @@ std::vector<Aircraft> buildCatalog() {
                   .mounts = {{0, 0, 1.9}},
                   .flybySpeed = 135, .flybyHeight = 35, .flybyOffset = 30, .flybyThrottle = 0.85, .rampDistance = 10, .rampBearing = 70,
                   .sourceSize = 3.3, .cockpit = {-3.0, 0, 2.3}, .cockpitIsolationDb = 15, .startSeconds = 6,
-                  .facts = {{"Firing order", "1A-6B-4A-3B-2A-5B-6A-1B-3A-4B-5A-2B"}, {"Propeller", "4 blades, 3.28 m, geared 44:21"}, {"Combat power", "3000 rpm, +18 lb boost"}},
+                  .facts = {{"Firing order", "1A-6B-4A-3B-2A-5B-6A-1B-3A-4B-5A-2B"}, {"Propeller", "4 blades, 3.28 m, geared 44:21"}, {"Combat power", "3000 rpm, +18 lb boost, 1580 hp at 16 000 ft"}},
                   .start = pistonGuide("STARTER and BOOSTER COIL buttons", "the fuel CUT-OFF lever forward", "it to fire on the prime",
                                        "Six strokes of the primer are in. Keep the starter in; when it fires, open the cut-off. Open it early and the supercharger floods."),
                   .makeEngine = piston([] { return merlin(3.277, 21.0 / 44.0, 7.06, 1580, 2.25); })});
@@ -596,7 +597,7 @@ std::vector<Aircraft> buildCatalog() {
                   .sourceSize = 2.5, .cockpit = {-1.8, 0, 2.0}, .cockpitIsolationDb = 8, .startSeconds = 5,
                   .facts = {{"Firing order", "1-3-5-7-9-2-4-6-8"}, {"Propeller", "2 blades, 2.50 m, bolted to the engine"}, {"Maximum", "1350 rpm"}},
                   .start = pistonGuide("contact! A mechanic swings the propeller", "the FUEL lever", "it to fire on the prime",
-                                       "The mechanic has primed the cylinders. It fires on that alone: open the fuel a second or two later. Too early floods it; the real one could catch fire."),
+                                       "The mechanic has primed the cylinders. It fires on that alone: open the fuel a second or two later. Too early floods it; the real one could catch fire.", false, "fuel", false),
                   .makeEngine = piston(gnome)});
 
   list.push_back({.id = "b737", .name = "Boeing 737-800", .engine = "CFM56-7B, high-bypass turbofan, 117 kN", .family = "Airliner",
@@ -604,12 +605,12 @@ std::vector<Aircraft> buildCatalog() {
                   .mounts = {{0, 4.8, 1.4}, {0, -4.8, 1.4}},
                   .flybySpeed = 80, .flybyHeight = 150, .flybyOffset = 60, .flybyThrottle = 0.9, .rampDistance = 35, .rampBearing = 45,
                   .sourceSize = 1.55, .cockpit = {13.0, 0.5, 3.5}, .cockpitIsolationDb = 34, .startSeconds = 52, .spoolSeconds = 6,
-                  .facts = {{"Fan", "24 blades, 1.55 m"}, {"N1 100 %", "5175 rpm"}, {"N2 100 %", "14 460 rpm"}, {"Bypass ratio", "about 5.3"}},
+                  .facts = {{"Fan", "24 blades, 1.55 m"}, {"N1 100 %", "5175 rpm"}, {"N2 100 %", "14 460 rpm"}, {"Bypass ratio", "5.1"}},
                   .start = turbineGuide(cfm56(), "ENGINE START switch to GRD", "the START LEVER to IDLE", "The crew really does this by hand on every start."),
                   .makeEngine = turbine(cfm56)});
 
   list.push_back({.id = "b757", .name = "Boeing 757-200", .engine = "Rolls-Royce RB211-535E4, three-spool turbofan, 178 kN", .family = "Airliner",
-                  .description = "The famous buzz. At take-off the tips of 22 wide blades outrun sound and the whine turns into a rasp with 70 teeth a second. Loudest about 60 degrees off the nose.",
+                  .description = "The famous buzz. At take-off the tips of 22 wide blades outrun sound and the whine turns into a 71 Hz rasp. Loudest about 60 degrees off the nose.",
                   .mounts = {{0, 6.5, 2.0}, {0, -6.5, 2.0}}, .leftRight = true,
                   .flybySpeed = 82, .flybyHeight = 150, .flybyOffset = 60, .flybyThrottle = 0.95, .rampDistance = 40, .rampBearing = 50,
                   .sourceSize = 1.88, .cockpit = {17.0, 0.5, 4.5}, .cockpitIsolationDb = 34, .startSeconds = 55, .spoolSeconds = 6.5,
@@ -618,7 +619,7 @@ std::vector<Aircraft> buildCatalog() {
                   .makeEngine = turbine(rb211)});
 
   list.push_back({.id = "b777", .name = "Boeing 777-300ER", .engine = "GE90-115B, high-bypass turbofan, 514 kN", .family = "Large turbofan",
-                  .description = "A fan 3.25 m across, nearly the width of a 737 cabin. Idle hums at 181 Hz; take-off saws away in steps of 39.",
+                  .description = "A fan 3.25 m across, nearly the width of a 737 cabin. Idle hums at 181 Hz; take-off saws away in steps of 39 Hz.",
                   .mounts = {{0, 9.6, 2.6}, {0, -9.6, 2.6}}, .leftRight = true,
                   .flybySpeed = 85, .flybyHeight = 200, .flybyOffset = 80, .flybyThrottle = 0.95, .rampDistance = 55, .rampBearing = 45,
                   .sourceSize = 3.25, .cockpit = {28.0, 0.5, 6.0}, .cockpitIsolationDb = 34, .startSeconds = 90, .spoolSeconds = 8.5,
@@ -627,7 +628,7 @@ std::vector<Aircraft> buildCatalog() {
                   .makeEngine = turbine(ge90)});
 
   list.push_back({.id = "b777x", .name = "Boeing 777-9", .engine = "GE9X-105B1A, high-bypass turbofan, 489 kN", .family = "Large turbofan",
-                  .description = "The largest fan ever hung on a wing, and only sixteen blades to fill it. The lowest growl of the lot.",
+                  .description = "The largest fan ever hung on a wing, and only sixteen blades to fill it. The lowest whine of the lot.",
                   .mounts = {{0, 9.9, 2.7}, {0, -9.9, 2.7}}, .leftRight = true,
                   .flybySpeed = 85, .flybyHeight = 200, .flybyOffset = 80, .flybyThrottle = 0.95, .rampDistance = 55, .rampBearing = 45,
                   .sourceSize = 3.4, .cockpit = {29.0, 0.5, 6.0}, .cockpitIsolationDb = 34, .startSeconds = 98, .spoolSeconds = 8.5,
@@ -645,7 +646,7 @@ std::vector<Aircraft> buildCatalog() {
                   .makeEngine = turbine(trent900)});
 
   list.push_back({.id = "a350", .name = "Airbus A350-900", .engine = "Rolls-Royce Trent XWB-84, three-spool turbofan, 375 kN", .family = "Large turbofan",
-                  .description = "Vane count chosen to hold back the blade tone, so with the lever at two thirds its octave sings louder. On the ground it refuses to dwell at 72-80 % N1.",
+                  .description = "Vane count chosen to hold back the blade tone, so with the lever at 60 % its octave sings louder. On the ground it refuses to dwell at 67-80 % N1.",
                   .mounts = {{0, 10.5, 2.7}, {0, -10.5, 2.7}},
                   .flybySpeed = 82, .flybyHeight = 180, .flybyOffset = 70, .flybyThrottle = 0.95, .rampDistance = 50, .rampBearing = 45,
                   .sourceSize = 3, .cockpit = {26.0, 0.5, 5.5}, .cockpitIsolationDb = 36, .startSeconds = 59, .spoolSeconds = 7.5,
@@ -654,7 +655,7 @@ std::vector<Aircraft> buildCatalog() {
                   .makeEngine = turbine(trentXwb)});
 
   list.push_back({.id = "b747", .name = "Boeing 747-400", .engine = "General Electric CF6-80C2B1F, high-bypass turbofan, 258 kN", .family = "Large turbofan",
-                  .description = "The original big-fan whine: 38 narrow blades put it an octave or more above the newer wide-bodies, times four.",
+                  .description = "The big-fan whine of the 1980s: 38 narrow blades put it an octave or more above the newer wide-bodies, times four.",
                   .mounts = {{4, 11.7, 2.4}, {4, -11.7, 2.4}, {-8, 20.8, 3.1}, {-8, -20.8, 3.1}},
                   .flybySpeed = 88, .flybyHeight = 180, .flybyOffset = 70, .flybyThrottle = 0.95, .rampDistance = 60, .rampBearing = 45,
                   .sourceSize = 2.36, .cockpit = {27.0, 0.5, 8.5}, .cockpitIsolationDb = 34, .startSeconds = 55, .spoolSeconds = 6.5,
@@ -663,7 +664,7 @@ std::vector<Aircraft> buildCatalog() {
                   .makeEngine = turbine(cf6)});
 
   list.push_back({.id = "b787", .name = "Boeing 787-8", .engine = "General Electric GEnx-1B70, high-bypass turbofan, 322 kN", .family = "Large turbofan",
-                  .description = "Slow tips and a well-lined intake keep the buzz-saw down even at take-off: a soft hum and rushing air. Starts on electric motors after a long, patient whine.",
+                  .description = "Slow tips and a well-lined intake keep the buzz-saw down even at take-off: a soft hum and rushing air. Electric motors start it, with a long, patient whine.",
                   .mounts = {{0, 9.7, 2.4}, {0, -9.7, 2.4}}, .leftRight = true,
                   .flybySpeed = 82, .flybyHeight = 180, .flybyOffset = 70, .flybyThrottle = 0.95, .rampDistance = 50, .rampBearing = 45,
                   .sourceSize = 2.82, .cockpit = {22.0, 0.5, 5.0}, .cockpitIsolationDb = 36, .startSeconds = 96, .spoolSeconds = 7.5,
@@ -676,12 +677,12 @@ std::vector<Aircraft> buildCatalog() {
                   .mounts = {{-10, 2.9, 3.6}, {-12, 0, 4.2}, {-10, -2.9, 3.6}},
                   .flybySpeed = 82, .flybyHeight = 180, .flybyOffset = 60, .flybyThrottle = 0.95, .rampDistance = 45, .rampBearing = 60,
                   .sourceSize = 2.5, .cockpit = {16.0, 0.5, 4.0}, .cockpitIsolationDb = 32, .startSeconds = 39, .spoolSeconds = 6.5,
-                  .facts = {{"Fan", "27 blades behind 19 inlet guide vanes"}, {"N1 100 %", "8590 rpm"}, {"N2 100 %", "12 250 rpm"}, {"Jet", "448 m/s, mixed"}},
+                  .facts = {{"Fan", "27 first-stage blades behind 19 guide vanes"}, {"N1 100 %", "8590 rpm"}, {"N2 100 %", "12 250 rpm"}, {"Jet", "448 m/s, mixed"}},
                   .start = turbineGuide(jt8d(), "START switch to GROUND", "the START LEVER to IDLE", "All by hand: the crew lets the switch go too, and no computer saves the engine."),
                   .makeEngine = turbine(jt8d)});
 
-  list.push_back({.id = "concorde", .name = "Aerospatiale/BAC Concorde", .engine = "Olympus 593, turbojet with reheat, 169 kN", .family = "Airliner",
-                  .description = "Four 884 m/s jets. Almost nothing but shear-layer violence and crackle.",
+  list.push_back({.id = "concorde", .name = "Aérospatiale/BAC Concorde", .engine = "Rolls-Royce/SNECMA Olympus 593, turbojet, 169 kN with reheat", .family = "Airliner",
+                  .description = "Four jets, 884 m/s with reheat. Little but shear-layer violence and crackle.",
                   .special = "reheat",
                   .mounts = {{-12, 6.4, 3.4}, {-12, 4.6, 3.4}, {-12, -4.6, 3.4}, {-12, -6.4, 3.4}},
                   .flybySpeed = 105, .flybyHeight = 220, .flybyOffset = 100, .flybyThrottle = 1.0, .rampDistance = 70, .rampBearing = 130,
@@ -697,7 +698,7 @@ std::vector<Aircraft> buildCatalog() {
                   .flybySpeed = 170, .flybyHeight = 100, .flybyOffset = 80, .flybyThrottle = 1.0, .rampDistance = 40, .rampBearing = 130,
                   .sourceSize = 2, .cockpit = {5.0, 0, 2.2}, .cockpitIsolationDb = 30, .startSeconds = 47, .spoolSeconds = 3.5,
                   .facts = {{"Compressor", "17 stages on one spool"}, {"100 %", "7460 rpm"}, {"Jet", "about 685 m/s dry, 975 m/s in afterburner (est.)"}},
-                  .start = turbineGuide(j79(), "START switch, and ground air", "the THROTTLE round the horn to IDLE", "Every start is by hand. Ground crew shut the air off on the pilot's signal."),
+                  .start = turbineGuide(j79(), "START switch, and ground air", "the THROTTLE from OFF to IDLE", "Every start is by hand. Ground crew shut the air off on the pilot's signal."),
                   .makeEngine = turbine(j79)});
 
   list.push_back({.id = "f16", .name = "General Dynamics F-16C", .engine = "General Electric F110-GE-129, afterburning turbofan, 129 kN", .family = "Fast jet",
@@ -707,10 +708,10 @@ std::vector<Aircraft> buildCatalog() {
                   .flybySpeed = 180, .flybyHeight = 100, .flybyOffset = 80, .flybyThrottle = 1.0, .rampDistance = 40, .rampBearing = 130,
                   .sourceSize = 2.2, .cockpit = {5.0, 0, 2.4}, .cockpitIsolationDb = 30, .startSeconds = 56, .spoolSeconds = 3.2,
                   .facts = {{"Bypass ratio", "0.76"}, {"N1 100 %", "8700 rpm (est.)"}, {"N2 100 %", "14 460 rpm (est.)"}, {"Jet", "about 630 m/s dry, 990 m/s in afterburner (est.)"}},
-                  .start = turbineGuide(f110(), "JFS switch to START 2", "the THROTTLE out of CUTOFF to IDLE", "The pilot picks the moment. Crews already call it a hot start above 750 C."),
+                  .start = turbineGuide(f110(), "JFS switch to START 2", "the THROTTLE from OFF to IDLE", "The pilot picks the moment: N2 is the gauge marked RPM. If FTIT races past 750 C, expect a hot start."),
                   .makeEngine = turbine(f110)});
 
-  list.push_back({.id = "pc12", .name = "Pilatus PC-12", .engine = "Pratt & Whitney Canada PT6A-67P, turboprop, 1200 shp", .family = "Turboprop",
+  list.push_back({.id = "pc12", .name = "Pilatus PC-12 NG", .engine = "Pratt & Whitney Canada PT6A-67P, turboprop, 1200 shp", .family = "Turboprop",
                   .description = "Two sounds that ignore each other: a 37 500 rpm gas generator and a propeller governed to 1700.",
                   .mounts = {{0, 0, 1.9}},
                   .flybySpeed = 95, .flybyHeight = 80, .flybyOffset = 30, .flybyThrottle = 0.9, .rampDistance = 12, .rampBearing = 60,
@@ -719,17 +720,17 @@ std::vector<Aircraft> buildCatalog() {
                   .start = turbineGuide(pt6(), "STARTER switch", "the CONDITION LEVER to GROUND IDLE", "By hand. On the real one, a few per cent more gives a cooler start."),
                   .makeEngine = turbine(pt6)});
 
-  list.push_back({.id = "c130", .name = "Lockheed C-130H Hercules", .engine = "Allison T56-A-15, turboprop, 4300 shp", .family = "Turboprop",
-                  .description = "Above ground idle the speed is constant: the lever changes the bite, not the pitch. Four propellers drift through a slow throb at 68 Hz.",
+  list.push_back({.id = "c130", .name = "Lockheed C-130H Hercules", .engine = "Allison T56-A-15, turboprop, 4591 shp, limited to 4300", .family = "Turboprop",
+                  .description = "Above low-speed ground idle the rpm holds: more power is a bigger bite, not a higher note. Unsynchronised, four 68 Hz notes throb slowly.",
                   .mounts = {{0, 10.2, 3.8}, {0, 5.0, 3.8}, {0, -5.0, 3.8}, {0, -10.2, 3.8}},
                   .flybySpeed = 95, .flybyHeight = 100, .flybyOffset = 50, .flybyThrottle = 0.9, .rampDistance = 35, .rampBearing = 55,
                   .sourceSize = 4.1, .cockpit = {7.0, 0.5, 4.5}, .cockpitIsolationDb = 24, .startSeconds = 43, .spoolSeconds = 5,
-                  .facts = {{"Turbine", "13 820 rpm on a single shaft"}, {"Propeller", "4 blades, 4.11 m, 1020 rpm"}, {"Blade rate", "68 Hz; 49 Hz at ground idle"}},
-                  .start = turbineGuide(t56(), "ENGINE GROUND START button", "the FUEL VALVE to OPEN", "On the real one the lever is already at RUN, and a speed switch opens the valve. Here you are the switch."),
+                  .facts = {{"Turbine", "13 820 rpm on a single shaft"}, {"Propeller", "4 blades, 4.11 m, 1020 rpm"}, {"Blade rate", "68 Hz; 49 Hz at low-speed ground idle"}},
+                  .start = turbineGuide(t56(), "ENGINE GROUND START button", "the FUEL VALVE to OPEN", "On the real one the condition lever is at RUN and a speed switch opens the valve. Here you are the switch."),
                   .makeEngine = turbine(t56)});
 
-  list.push_back({.id = "tu95", .name = "Tupolev Tu-95 Bear", .engine = "Kuznetsov NK-12MV, turboprop, 14 795 shp", .family = "Turboprop",
-                  .description = "Contra-rotating propellers chop each other's wakes, throwing a saw-toothed roar straight ahead, where other propellers are quiet.",
+  list.push_back({.id = "tu95", .name = "Tupolev Tu-95 Bear", .engine = "Kuznetsov NK-12MV, turboprop, 14 795 ehp", .family = "Turboprop",
+                  .description = "Each rear propeller chops the wake of the front one, throwing a saw-toothed roar straight ahead, where other propellers are quiet.",
                   .mounts = {{0, 13.0, 4.5}, {0, 6.5, 4.5}, {0, -6.5, 4.5}, {0, -13.0, 4.5}},
                   .flybySpeed = 130, .flybyHeight = 200, .flybyOffset = 80, .flybyThrottle = 0.95, .rampDistance = 55, .rampBearing = 50,
                   .sourceSize = 5.6, .cockpit = {15.0, 0.5, 5.0}, .cockpitIsolationDb = 24, .startSeconds = 62, .spoolSeconds = 6,
@@ -746,7 +747,7 @@ std::vector<Aircraft> buildCatalog() {
                   .start = turbineGuide(huey().turbine, "START trigger on the collective", "the twist-grip THROTTLE to START", "On the real one the grip is set first and fuel flows from 8-13 %, so early does no harm. The pilot lets go of the trigger; here it lets go by itself.", false),
                   .makeEngine = [](std::uint64_t seed) { return makeHelicopter(huey(), seed); }});
 
-  list.push_back({.id = "v1", .name = "Fieseler Fi 103 (V-1)", .engine = "Argus As 014, pulsejet, 2.7 kN", .family = "Pulsejet",
+  list.push_back({.id = "v1", .name = "Fieseler Fi 103 (V-1)", .engine = "Argus As 014, pulsejet, about 3 kN", .family = "Pulsejet",
                   .description = "No rotating parts. A chamber, a grid of flaps and a pipe that finds its own 45 Hz. When the noise stopped, people below took cover.",
                   .mounts = {{0, 0, 1.8}},
                   .flybySpeed = 160, .flybyHeight = 150, .flybyOffset = 60, .flybyThrottle = 1.0, .rampDistance = 25, .rampBearing = 100,
