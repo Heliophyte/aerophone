@@ -5,6 +5,8 @@ C++20 and its standard library. Pistons burn, valves open, pipes ring, blades
 pass, jets shear, and what reaches the microphone is played live or written to a
 WAV file.
 
+**[Try Aerophone in your browser](https://transitionlevel.aero/aerophone/)**
+
 To hear a Boeing 757, with CMake and a C++20 compiler:
 
     cmake -S . -B build
