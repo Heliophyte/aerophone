@@ -165,6 +165,9 @@ const longer = { frames: 2048, blocks: 7, most: 15 };  // 300 ms, up to 640: thi
 async function connect(context) {
   const { port1, port2 } = new MessageChannel();
   const order = { rate: context.sampleRate, frames: 512, blocks: 10, most: 24 };  // 107 ms, up to 256
+  // Safari's engine passes on what the engines' thread and the audio thread tell each other by way of the
+  // page's thread. Whatever holds that up holds up the sound, so there it needs more in hand: 213 ms, up to 640.
+  if (/^Apple/.test(navigator.vendor)) order.blocks = 20, order.most = 60;
   let player;
   try {
     player = await workletPlayer(context, port2);

@@ -1,9 +1,8 @@
 # aerophone in a browser
 
-One page, `dist/index.html`, with everything in it but the lettering. It works from a
-web server, inside a sandboxed frame, and by double-clicking the file. The lettering
-(Big Shoulders and B612) comes from Google Fonts, so a visitor's browser asks Google for
-it. Offline, the page makes do with the fonts at hand.
+One page, `dist/index.html`, with everything in it. It works from a web server, inside a
+sandboxed frame, and by double-clicking the file, and asks no other site for anything. The
+lettering (Big Shoulders and B612) is built in from `fonts`, where its licences are, too.
 
 All sound comes from the C++ in `../src`, compiled to WebAssembly. So do the start
 procedures, what the coach says, the facts about the aircraft and the levels.
@@ -21,22 +20,36 @@ With [Emscripten](https://emscripten.org) on the path, from the project director
 Build again after every change in `src`: the reference levels of all aircraft are
 worked out during the build and travel with the page.
 
+For a page that others will link to, say where it is going to live:
+
+    node web/build.mjs https://the.site/aerophone/
+    node web/check.mjs https://the.site/aerophone/ web/dist     # once it is there
+
+Both files in `web/dist` belong there. The page then names that address as its own, and
+`preview.png` beside it as the picture for shared links, 1200 by 630. The build only copies
+that picture: it was taken of the page, so take it anew when the 757 changes its looks.
+`check.mjs` fetches the page as a browser would, compares it with the one in `web/dist`, and
+says what the server does wrong and what to do about it. It cannot hear: listen as well.
+
 ## Parts
 
 | | |
 |---|---|
 | `bridge.cpp` | the cockpit as C functions; `state()` and `describe()` answer in JSON |
-| `worker.js` | runs the engines a tenth of a second ahead, more if that proves too little |
+| `worker.js` | runs the engines a tenth of a second ahead (two in Safari), more if that proves too little |
 | `worklet.js` | plays finished blocks on the audio thread, nothing else |
 | `picture.js` | turns the engine at its real speed, puts the dial round it, and has a plain drawing of each for devices that cannot do better |
 | `render.js` | the engine as a solid thing in daylight, drawn with WebGL 2: building blocks, light, stuffs, motion |
 | `models-fans.js` `models-jets.js` `models-props.js` `models-radials.js` | what the solid engines look like, a function for each |
 | `page.js` | controls, dials, browser audio |
-| `index.html` `page.css` | words and looks |
+| `index.html` `page.css` `fonts` | words and looks |
+| `check.mjs` `check-test.mjs` | looks at the page where it was put, from outside; proves that it finds what it should |
+| `preview.png` | what others show where a link to the page is shared |
 
 Where a page's policy forbids workers or worklets made from its own text, the engines
 run on the page's thread, and the sound goes out as short recordings queued end to
-end. A device that cannot keep up hears fewer engines, and is told so.
+end. A device that cannot keep up hears fewer engines, and is told so. Where a policy
+forbids the page's scripts altogether, nothing works, and a red bar at the bottom says so.
 
 ## The solid engine
 
@@ -72,7 +85,8 @@ elsewhere.
 * The first picture comes after a fifth of the work, and until then the plain drawing
   shows out of focus. That is why the plain drawing has the same colours. The rest follows
   in small pieces, and nothing at all is drawn while nothing moves.
-* Without WebGL 2, or while the graphics chip is lost, the plain drawing takes over. Where
+* Without WebGL 2, or while the graphics chip is lost, the plain drawing takes over; also in
+  a Firefox that is told to resist fingerprinting, whose WebGL is too small for this. Where
   frames keep coming late or memory runs out, the picture of that one aircraft gets coarser
   in two steps before it comes to that; the next aircraft starts one step better. After
   three losses within a minute the chip is left alone until a minute has passed.
@@ -174,10 +188,10 @@ What the makers of these 25 learned:
 * Left out: the Huey's tail and its rotor, the wings and windscreens behind the Merlins, the
   landing gear of all, the shaking of the V-1, the light of the reheat. The F-104 shows its
   engine on a trolley, because its own intakes hide it.
-* The solid engines have been seen in Chromium's software renderer only. There, in a window
-  of 1280 by 800 on four cores, the first picture comes 3 to 5.5 s after opening and the last
-  polish after 6 to 31 s. Speed and looks on a real graphics chip, a phone, Safari and Firefox
-  are untested.
+* The solid engines have been seen only as Chromium, Firefox 162 and WebKitGTK 2.52 draw them
+  on Linux without a graphics chip. In Chromium, in a window of 1280 by 800 on four cores, the
+  first picture comes 3 to 5.5 s after opening and the last polish after 6 to 31 s. Speed and
+  looks on a real graphics chip and on a phone are untested.
 * A piston engine here and on the desk is the same engine on another day: the last bit
   of a sine differs between the two, a cylinder fires one sample later, and from there
   on the dice fall differently. Jets agree to the last few bits.
@@ -185,4 +199,8 @@ What the makers of these 25 learned:
   less where idle is loud already, and on the V-1 not at all.
 * It needs a browser with WebAssembly SIMD: Chrome 91, Firefox 89, Safari 16.4 or later
   (from memory). In return the engines cost a quarter less, some of them 40 %.
-* Tested in Chromium only. Safari and Firefox were written for, not tried.
+* Tested in those three browsers, on that one machine, with a sound card that is a program.
+  WebKitGTK shares its engine with Safari, but not its sound and graphics. Safari itself, any
+  phone, and Firefox on Windows or macOS were written for, not tried. In WebKitGTK the sound
+  breaks off for a second or two at a time while the solid engine is still being painted. A
+  graphics chip should spare Safari that; listen to its first ten seconds.

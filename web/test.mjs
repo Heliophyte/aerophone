@@ -33,7 +33,9 @@ const loudest = sound => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 
 
 check(fleet.length === 25, 'there are 25 aircraft');
 check(page.length < 950 * 1024, 'the page is under 950 KB');
-check(!/https?:\/\/(?!fonts\.(googleapis|gstatic)\.com)/.test(page), 'nothing is fetched but the lettering');
+const own = page.replace(/<!--[^]*?-->/g, '').replace(/<(link rel="canonical"|meta property="og:)[^>]*>/g, '');  // what names an address without fetching it
+check(!/(https?:)?\/\/[a-z0-9-]+\.[a-z]/i.test(own.replace(/^\s*\/\/.*$/gm, '')), 'nothing is fetched from anywhere');
+check(page.match(/font\/woff2;base64/g)?.length === 4, 'the page brings its lettering');
 // The solid models, without a graphics chip: their points, before anything is painted.
 const drawing = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(script => /^(\/\/.*\n)*(let Render|{)/.test(script) && script.includes('models')).join('\n');
 const { Render, models } = new Function(`${drawing}; return { Render, models };`)();

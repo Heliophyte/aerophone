@@ -434,7 +434,7 @@ class Picture {
     this.clock = 0;   // s of turning, for the flicker of the light
     this.pass = 0;    // ms that one step of the preparations takes, on average
     this.whole = 0;   // how much there is of the engine at rest in place of the turning one
-    this.sketch = [288, 36].map(size => Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d'));
+    this.sketch = [288, 144, 72, 36].map(size => Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d'));
   }
   // `place`: where on the canvas the engine goes, in CSS pixels.
   show(aircraft, place) {
@@ -681,7 +681,7 @@ class Picture {
   }
   // The moment before the first picture is done: the plain drawing, but out of focus.
   blurred() {
-    const { c, drawing, sketch: [g, small] } = this;
+    const { c, drawing, sketch: [g, ...smaller] } = this;
     for (const s of this.sketch) s.setTransform(1, 0, 0, 1, 0, 0), s.globalCompositeOperation = 'source-over', s.clearRect(0, 0, 288, 288);
     g.setTransform(96, 0, 0, 96, 144, 144), g.save(), drawing.back(g), g.restore();
     for (const r of drawing.rotors) if (!r.y) g.save(), g.rotate(r.against ? -this.angle - r.rest : this.angle), r.paint(g), g.restore();
@@ -689,7 +689,8 @@ class Picture {
     const edge = g.createRadialGradient(0, 0, 1, 0, 0, 1.45);  // so that long blades fade away
     edge.addColorStop(0, '#000'), edge.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalCompositeOperation = 'destination-in', g.fillStyle = edge, g.fillRect(-1.5, -1.5, 3, 3);
-    small.imageSmoothingQuality = 'high', small.drawImage(g.canvas, 0, 0, 36, 36);
+    // Half by half, because Safari's engine, told to shrink it at once, takes one pixel in eight and leaves out the rest.
+    const small = smaller.reduce((from, to) => (to.drawImage(from.canvas, 0, 0, to.canvas.width, to.canvas.height), to), g);
     c.save(), c.imageSmoothingQuality = 'high', c.drawImage(small.canvas, -1.5, -1.5, 3, 3), c.restore();
   }
 
@@ -735,18 +736,21 @@ class Picture {
     if (g.mark) {
       this.arc(g.mark - 0.009, g.mark + 0.009, 0.2, '#191b1a'), this.arc(g.mark - 0.0055, g.mark + 0.0055, 0.18, colour.line);
       const [x, y] = polar(kRing + 0.14, kFrom + kSweep * g.mark), word = s.fuelWord || 'fuel';
-      c.font = `700 ${15 * px}px ${this.font}`, c.fillStyle = colour.ink, c.textBaseline = 'middle';
+      c.font = `700 15px ${this.font}`, c.fillStyle = colour.ink, c.textBaseline = 'middle';
       c.textAlign = x < 0 ? 'right' : 'left';
-      const edge = (4 - this.place.x) * px + c.measureText(word).width;  // on a narrow phone there is no room for all of it
+      const edge = (4 - this.place.x + c.measureText(word).width) * px;  // on a narrow phone there is no room for all of it
       this.letter(word, x < 0 ? Math.max(x, edge) : x, x < edge ? y - 0.17 : y);
     }
     c.fillStyle = colour.ink, c.textAlign = 'center', c.textBaseline = 'middle';
-    c.font = `700 ${Math.max(17, 0.13 * this.place.unit) * px}px ${this.font}`;
+    c.font = `700 ${Math.max(17, 0.13 * this.place.unit)}px ${this.font}`;
     this.letter(`${g.label} ${g.value < 100 && g.unit === '%' ? g.value.toFixed(1) : Math.round(g.value)}${g.unit ? ' ' + g.unit : ''}`, 0, 1.2);
   }
-  letter(text, x, y) {  // with an edge of concrete, for whatever is behind it
-    const { c } = this;
-    c.strokeStyle = this.colour.concrete, c.lineWidth = 5 / this.place.unit, c.lineJoin = 'round';
-    c.strokeText(text, x, y), c.fillText(text, x, y);
+  // With an edge of concrete, for whatever is behind it. Set in pixels of the page: in units of the
+  // engine type is a tenth of a unit high, and there browsers round the width of a letter badly.
+  letter(text, x, y) {
+    const { c, place: { unit } } = this;
+    c.save(), c.scale(1 / unit, 1 / unit);
+    c.strokeStyle = this.colour.concrete, c.lineWidth = 5, c.lineJoin = 'round';
+    c.strokeText(text, x * unit, y * unit), c.fillText(text, x * unit, y * unit), c.restore();
   }
 }
