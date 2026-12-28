@@ -15,7 +15,8 @@ const home = page.match(/rel="canonical" href="([^"]+)"/)[1], site = new URL(hom
 other[19] = 5;  // another width in its head
 const hashes = [...page.matchAll(/<script>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
 const good = { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=0, must-revalidate' };
-const policy = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src 'self'";
+const policy = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https://static.cloudflareinsights.com; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src 'self'; connect-src https://cloudflareinsights.com";
+const counted = 'visits can be counted', counts = page.includes('static.cloudflareinsights.com');  // only some pages have a counter, and most of the policies below keep it out
 
 // A case: its name, the lines that have to say WRONG, and how its server differs from a good one. `on` answers an address in its own way.
 const send = (status, headers = {}, body = '') => () => ({ status, headers, body });
@@ -26,6 +27,13 @@ const cases = [
   ['a good server', []],
   ['good: brotli, short type, no charset', [], { brotli: true, headers: { 'content-type': 'text/html' } }],
   ['good: the policy of the brief', [], csp(policy)],
+  ...counts ? [
+    ['good, with a note: a policy without the script of the counter', [], { note: counted, ...csp(policy.replace(' https://static.cloudflareinsights.com', '')) }],
+    ['good, with a note: a policy that passes over all hosts', [], { note: counted, ...csp(`script-src 'strict-dynamic' ${hashes} 'wasm-unsafe-eval' https:; connect-src https:`) }],
+    ...["https://static.cloudflareinsights.com/beacon.min.js; connect-src cloudflareinsights.com", '*.cloudflareinsights.com; connect-src HTTPS://cloudflareinsights.com:443/cdn-cgi/rum', 'https:; connect-src *'].map(hosts => [`good, the counter let in by ${hosts}`, [], { quiet: true, ...csp(`script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: ${hosts}`) }]),
+    ['good, with a note: a wildcard that leaves out the way home of the counter', [], { note: counted, ...csp(`script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https:; connect-src *.cloudflareinsights.com`) }],
+    ['good, with a note: a policy without the way home of the counter', [], { note: counted, ...csp(policy.replace("; connect-src https://cloudflareinsights.com", '')) }],
+  ] : [],
   ['good: a policy for others things only', [], csp("upgrade-insecure-requests; frame-ancestors 'self'; object-src 'none'; img-src 'self'")],
   ['good: a policy with hashes', [], csp(`script-src 'self' ${hashes} 'unsafe-eval' blob:`)],
   ['good: a loose policy', [], csp("default-src * 'unsafe-inline' 'unsafe-eval' data: blob:")],
@@ -102,7 +110,7 @@ const server = http.createServer((q, r) => {
       const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(detour)}`, here('check.mjs'), home, folder]);
       child.stdout.on('data', d => out += d), child.stderr.on('data', d => out += d), child.on('close', code => done([out, code]));
     });
-    const wrong = out.split('\n').filter(l => l.startsWith('WRONG')), notes = out.split('\n').filter(l => l.startsWith('note')), noted = now[2]?.note;
+    const wrong = out.split('\n').filter(l => l.startsWith('WRONG')), noted = now[2]?.note, notes = out.split('\n').filter(l => l.startsWith('note') && (noted === counted || now[2]?.quiet || now[2]?.headers?.['content-security-policy'] === policy || !l.includes(counted)));
     const fine = notes.length === (noted ? 1 : 0) && (!noted || notes[0].includes(noted)) && wrong.length === expected.length && expected.every(e => wrong.some(l => l.includes(e))) && code === (expected.length ? 1 : 0) && /^ok/m.test(out + (expected[0]?.startsWith('page is there') ? '\nok' : ''));
     if (!fine) ++bad;
     console.log(`${fine ? 'ok  ' : 'BAD '}  ${name}${wrong.length || !fine ? '\n' + (fine ? wrong.join('\n') : out).replace(/^/gm, '        ') : ''}`);
